@@ -169,22 +169,33 @@ export function renderAt(ctx, t) {
     const i = Math.min(TL.ERA_COUNT - 1, Math.max(0, Math.floor((t - TL.INTRO_END) / TL.ERA_LEN)));
     const era = TL.ERAS[i];
     const tau = t - era.start;
+    let splitX;
+    let seamProps;
     if (tau < 3) {
       // 镜头刚进入版块 i：左侧旧版块（或 Intro）从屏幕左半退出，右侧新版块 i 填满
-      const xB = TL.STAGE_X - v * tau;
-      if (i === 0) drawSpecial(g, t, 'intro', LOGICAL_LEFT - 20, xB);
-      else drawEraPanel(g, t, i - 1, TL.panelShiftX(i - 1, t), LOGICAL_LEFT - 20, xB, 6);
-      drawEraPanel(g, t, i, TL.panelShiftX(i, t), xB, LOGICAL_RIGHT + 20, clamp01(tau / 6) * 6);
-      drawSeamFrame(g, xB, t, { T: 5 + 6 * i, boundary: i });
+      splitX = TL.STAGE_X - v * tau;
+      if (i === 0) drawSpecial(g, t, 'intro', LOGICAL_LEFT - 20, splitX);
+      else drawEraPanel(g, t, i - 1, TL.panelShiftX(i - 1, t), LOGICAL_LEFT - 20, splitX, 6);
+      drawEraPanel(g, t, i, TL.panelShiftX(i, t), splitX, LOGICAL_RIGHT + 20, clamp01(tau / 6) * 6);
+      seamProps = { T: 5 + 6 * i, boundary: i };
     } else {
       // 版块 i 即将离开：下一版块（或 Outro）从右侧滑入，画框在 T=5+6(i+1) 抵达中心
-      const xB = TL.STAGE_X + W - v * tau;
-      drawEraPanel(g, t, i, TL.panelShiftX(i, t), LOGICAL_LEFT - 20, xB, clamp01(tau / 6) * 6);
-      if (i === TL.ERA_COUNT - 1) drawSpecial(g, t, 'outro', xB, LOGICAL_RIGHT + 20);
-      else drawEraPanel(g, t, i + 1, TL.panelShiftX(i + 1, t), xB, LOGICAL_RIGHT + 20, 0);
-      drawSeamFrame(g, xB, t, { T: 5 + 6 * (i + 1), boundary: i + 1 });
+      splitX = TL.STAGE_X + W - v * tau;
+      drawEraPanel(g, t, i, TL.panelShiftX(i, t), LOGICAL_LEFT - 20, splitX, clamp01(tau / 6) * 6);
+      if (i === TL.ERA_COUNT - 1) drawSpecial(g, t, 'outro', splitX, LOGICAL_RIGHT + 20);
+      else drawEraPanel(g, t, i + 1, TL.panelShiftX(i + 1, t), splitX, LOGICAL_RIGHT + 20, 0);
+      seamProps = { T: 5 + 6 * (i + 1), boundary: i + 1 };
     }
-    if (t > 94.5 && t < 95.8) { rig.setPoseShiftX(0); drawElectrifyOverlay(g, t); }
+    // 15→16 通电：绿色轮廓只叠加在边界右侧的示波器一侧，左侧诺斯费拉图仍保持黑色影子，
+    // 这样分隔线两侧画风始终由各自版块决定（94.5–95.8s 不跨线染色）。
+    if (t > 94.5 && t < 95.8) {
+      rig.setPoseShiftX(0);
+      g.save();
+      g.beginPath(); g.rect(splitX, -40, LOGICAL_RIGHT + 40 - splitX, 1080); g.clip();
+      drawElectrifyOverlay(g, t);
+      g.restore();
+    }
+    if (seamProps) drawSeamFrame(g, splitX, t, seamProps);
   });
   rig.setPoseShiftX(0);
 }

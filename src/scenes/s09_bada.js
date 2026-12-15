@@ -227,11 +227,16 @@ function badaBody(ctx, pose) {
   // 腹下两三笔羽毛
   ink.inkStroke(ctx, bo.slice(10, 15), { color: '#1a1815', width: 7, alpha: 0.55, seed: 65, wobble: 2.4, dry: 0.64, taper: true, passes: 1 });
   ink.inkStroke(ctx, [[c.x - 76, c.y + 66], [c.x - 20, c.y + 84], [c.x + 44, c.y + 74]], { color: '#1a1815', width: 5.5, alpha: 0.45, seed: 67, wobble: 2.0, dry: 0.68, taper: true, passes: 1 });
-  // 尾：两笔扫出
+  // 尾：三笔扫出——位置取自 pose.tail 的尾根→尾尖主轴（随尾羽根/尖/摆动一起动）
   const tp = tailPath(pose); ctx.save(); ctx.fillStyle = 'rgba(36,34,30,0.08)'; ctx.fill(tp); ctx.restore();
-  ink.inkStroke(ctx, [[342, 424], [306, 402], [270, 398], [252, 408]], { color: '#1b1916', width: 13, alpha: 0.82, seed: 69, wobble: 2.4, dry: 0.5, taper: true, passes: 1, step: 5 });
-  ink.inkStroke(ctx, [[344, 446], [310, 444], [276, 454], [250, 462]], { color: '#1b1916', width: 10, alpha: 0.72, seed: 71, wobble: 2.2, dry: 0.56, taper: true, passes: 1, step: 5 });
-  ink.inkStroke(ctx, [[338, 436], [308, 420], [284, 416]], { color: '#1b1916', width: 6, alpha: 0.55, seed: 73, wobble: 1.8, dry: 0.62, taper: true, passes: 1, step: 5 });
+  const to = pose.tail.outline, tb = pose.tail.base;
+  const tailTip = [(to[3][0] + to[7][0]) / 2, (to[3][1] + to[7][1]) / 2];
+  const tax = tailTip[0] - tb.x, tay = tailTip[1] - tb.y; // 尾轴：尾根 → 尾尖
+  const tnx = -tay, tny = tax; // 垂直尾轴的羽片厚度方向
+  const tailAt = (a, b) => [tb.x + tax * a + tnx * b, tb.y + tay * a + tny * b];
+  ink.inkStroke(ctx, [tailAt(0.1005, 0.1190), tailAt(0.5137, 0.3109), tailAt(0.9049, 0.3098), tailAt(1.0858, 0.1804)], { color: '#1b1916', width: 13, alpha: 0.82, seed: 69, wobble: 2.4, dry: 0.5, taper: true, passes: 1, step: 5 });
+  ink.inkStroke(ctx, [tailAt(0.0521, -0.1146), tailAt(0.4194, -0.1348), tailAt(0.7720, -0.2838), tailAt(1.0411, -0.4014)], { color: '#1b1916', width: 10, alpha: 0.72, seed: 71, wobble: 2.2, dry: 0.56, taper: true, passes: 1, step: 5 });
+  ink.inkStroke(ctx, [tailAt(0.1288, -0.0147), tailAt(0.4702, 0.1202), tailAt(0.7327, 0.1338)], { color: '#1b1916', width: 6, alpha: 0.55, seed: 73, wobble: 1.8, dry: 0.62, taper: true, passes: 1, step: 5 });
 }
 
 function badaWing(ctx, pose) {
@@ -263,12 +268,13 @@ function drawBadaRig(ctx, pose, t, e) {
   ctx.restore();
 }
 
-function drawGagMarks(ctx, local) {
+function drawGagMarks(ctx, local, ox) {
   const appear = smoothstep(2.2, 2.42, local);
   const fade = 1 - smoothstep(3.86, 4.24, local);
   const a = appear * fade;
   if (a <= 0.002) return;
   ctx.save(); ctx.globalAlpha = a;
+  ctx.translate(ox, 0); // 题印与白眼一起跟随居中鹈鹕
   // 朱印「白眼」+ 竖题小字
   ctx.save(); ctx.translate(742, 436); ctx.rotate(-0.06 + (1 - appear) * 0.2); ctx.scale(0.8 + 0.2 * appear, 0.8 + 0.2 * appear);
   ink.seal(ctx, -24, -24, 48, '白眼', { color: '#ad3529', seed: 11, textColor: '#f4ead4', cols: 1, rows: 2 });
@@ -289,7 +295,7 @@ export default {
     const e = smoothstep(1.98, 2.26, local) * (1 - smoothstep(3.82, 4.24, local));
     const pose = computePose(t);
     drawBadaRig(ctx, pose, t, e);
-    drawGagMarks(ctx, local);
+    drawGagMarks(ctx, local, Number.isFinite(env.scrollDx) ? -env.scrollDx : 0);
     ctx.restore();
   },
 };

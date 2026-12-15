@@ -1,14 +1,15 @@
 /**
  * 5 · 宋代青绿水墨山水（约 1000，致敬范宽《溪山行旅图》）
- * 开场：巨峰压顶的横幅全景，鹈鹕只是山脚小径上一个几乎看不见的小点。
- * bar2（本地 2.0 = CUES.songPush 31.0）：镜头骤然推近到山脚小径，才看清奋力爬坡的它；
- * 推近完成后即为标准构图（锚点 (500,842)、与共享 pose 严格对齐），保持到过框。
- * 横向卷轴世界：自镜头始终围绕鹈鹕当前的世界位姿 Q=(500-dx, 842)（场景本地坐标，dx=env.scrollDx）缩放，
- * 全景与近景都随 dx 向左滚动；鹈鹕在任何 local 都居中于屏幕 (500,842)；dx=0 的预览与原构图一致。
+ * 6s 版块按 1:3:1 分为三段（分界 1.2s / 4.8s，两侧各 0.32s 过渡居中跨分界）：
+ *   0–1.04 标准近景（过框）→ 1.04–1.36 拉远 → 1.36–4.64 巨峰全景 → 4.64–4.96 骤然推近 → 4.96–6 标准近景。
+ * 全景里小鹈鹕只是山间石径上的一个小点：镜头沿图卷山径（平台—石坡—平台）取景、图卷额外前滚并随
+ * 爬高下移（songWideTrack），让它在屏幕中心一路沿石坡骑到高台；切回近景后仍配“山脚小径 · 奋力爬坡中”。
+ * 横向卷轴世界：镜头始终围绕鹈鹕当前世界位姿 Q=(500-dx, 842)（场景本地坐标，dx=env.scrollDx）缩放，
+ * 全景与近景都随 dx 向左滚动；鹈鹕在任何 local 都居中于屏幕 (500,842)；dx=0 的预览保持完整可用。
  */
 import * as ink from "../kit/ink.js";
 import {
-  drawText, withAlpha, traceSmooth, seededRandom, clamp, lerp, smoothstep,
+  getCached, drawText, withAlpha, traceSmooth, seededRandom, clamp, lerp, smoothstep,
   window01, easeOutCubic, easeOutQuint, easeInOutCubic, easeOutBack, pulse, TAU,
 } from "../kit/index.js";
 import {
@@ -88,12 +89,14 @@ function drawSongMountain(g, pts, o = {}) {
   ink.inkStroke(g, loop, { color: dark, width: o.lineW ?? 5.4, alpha: 0.82, seed: seed + 5, wobble: 1.2, taper: false, step: 7, passes: 2, pressure: (u) => 0.5 + 0.5 * Math.abs(Math.sin(u * 13 + seed)) });
   // 山石裂纹（披麻长皴）
   const fiss = o.fissures ?? 5;
+  if (fiss > 0 && o.clipFissures) { g.save(); g.clip(path); }
   for (let i = 0; i < fiss; i++) {
     const fx = minX + (0.16 + rng() * 0.68) * W;
     const fy0 = minY + (0.1 + rng() * 0.28) * H;
     const fl = (0.24 + rng() * 0.36) * H;
     ink.inkStroke(g, [[fx, fy0], [fx + (rng() - 0.5) * W * 0.05, fy0 + fl * 0.4], [fx + (rng() - 0.5) * W * 0.08, fy0 + fl * 0.72], [fx + (rng() - 0.5) * W * 0.1, fy0 + fl]], { color: dark, width: 2.4 + rng() * 1.8, alpha: 0.42, seed: seed + 60 + i, wobble: 1.0, taper: true, step: 6, passes: 1, dry: 0.35 });
   }
+  if (fiss > 0 && o.clipFissures) g.restore();
   g.restore();
 }
 
@@ -211,114 +214,229 @@ function drawSongWaterfall(g, pts, wTop, wBot, seed, o = {}) {
   ink.inkBlob(g, last[0], last[1] + 6, wBot * 2.2, wBot * 1.0, { color: "#f6f2e2", alpha: 0.8, seed: seed + 9, layers: 3, soft: 0.95, points: 14, wobble: 0.2 });
 }
 
+/* ============================== 全景手卷：山径、地标与镜头轨道 ============================== */
+
+// 全景图卷的设计坐标范围：比一屏逻辑窗大，镜头沿山径爬升时露出的上方与右侧都有画。
+const WIDE_X0 = -420, WIDE_Y0 = -280, WIDE_X1 = 1760, WIDE_Y1 = 1000;
+const WIDE_W = WIDE_X1 - WIDE_X0, WIDE_H = WIDE_Y1 - WIDE_Y0;
+
+// 山径在图卷坐标里的中线：山脚平路 → 五段石坡（每段后接平台）。鹈鹕不钉死在图卷 y=842 上，
+// 而是让镜头沿山径取样点 (cx, Py(cx)) 取景、把整幅图卷下移 842-Py；小鹈鹕的锚点始终压在路面上。
+const WIDE_PATH = [
+  [-420, 902], [-330, 881], [-230, 860], [-120, 846], [-30, 842], [40, 842], [80, 842],
+  [230, 802], [420, 802],
+  [600, 742], [800, 742],
+  [1000, 672], [1190, 672],
+  [1380, 592], [1560, 592],
+  [1740, 522],
+];
+const WIDE_PATH_D = dense(WIDE_PATH, 12);
+function widePathYatX(x) {
+  const D = WIDE_PATH_D;
+  if (x <= D[0][0]) return D[0][1];
+  if (x >= D[D.length - 1][0]) return D[D.length - 1][1];
+  let lo = 0, hi = D.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (D[mid][0] <= x) lo = mid; else hi = mid; }
+  const a = D[lo], b = D[hi];
+  const u = b[0] === a[0] ? 0 : (x - a[0]) / (b[0] - a[0]);
+  return a[1] + (b[1] - a[1]) * u;
+}
+
+// 全景额外前滚（图卷 px/s）：在舞台卷轴的 296.3px/s 之上再推图卷，让 3.28s 的纯全景走完 842→约620 的爬升。
+// 额外前滚自 local 1.2 起平滑加速，0.4s 后匀速；过渡窗内只缩放、不改取样点，所以小鹈鹕始终贴路。
+const WIDE_EXTRA_V = 100, WIDE_EXTRA_T0 = 1.2, WIDE_EXTRA_EASE = 0.4;
+function wideExtraRoll(local) {
+  const u = Math.max(0, local - WIDE_EXTRA_T0), e = WIDE_EXTRA_EASE;
+  return WIDE_EXTRA_V * (u < e ? (u * u) / (2 * e) : u - e / 2);
+}
+function songWideTrack(local, dx) {
+  const Qx = 500 - dx;
+  const cx = Qx + wideExtraRoll(local);
+  const py = widePathYatX(cx);
+  const slope = (widePathYatX(cx + 6) - widePathYatX(cx - 6)) / 12;
+  return { Qx, cx, py, slope, shiftX: Qx - cx, shiftY: 842 - py };
+}
+
 function drawSongWideBg(g) {
-  // 温润宣纸与大片留白
-  ink.xuanPaper(g, VIEW_L, 0, VIEW_W, 1000, { tone: "#f3ead4", shade: "#e7dabd", fiber: "#a99979", seed: 505, grain: 0.5, silk: false, vignette: 0.22, mottle: 0.5 });
-  ink.inkBlob(g, 170, 240, 420, 200, { color: "#c2b48f", alpha: 0.10, seed: 51, layers: 2, soft: 0.96 });
-  ink.inkBlob(g, 1180, 250, 360, 220, { color: "#b9c4b5", alpha: 0.10, seed: 52, layers: 2, soft: 0.96 });
-  ink.inkBlob(g, 600, 930, 520, 120, { color: "#b7a37f", alpha: 0.12, seed: 53, layers: 2, soft: 0.96 });
+  // 温润宣纸与大片留白：铺满整幅图卷（含镜头爬升后露出的上方与右侧）
+  ink.xuanPaper(g, WIDE_X0, WIDE_Y0, WIDE_W, WIDE_H, { tone: "#f3ead4", shade: "#e7dabd", fiber: "#a99979", seed: 505, grain: 0.5, silk: false, vignette: 0.06, mottle: 0.5 });
+  ink.inkBlob(g, 130, -50, 500, 230, { color: "#bac9bf", alpha: 0.11, seed: 51, layers: 2, soft: 0.96 });
+  ink.inkBlob(g, 1130, -70, 520, 240, { color: "#b7c5bc", alpha: 0.12, seed: 52, layers: 2, soft: 0.96 });
+  ink.inkBlob(g, 1620, -40, 380, 220, { color: "#c4bda6", alpha: 0.10, seed: 53, layers: 2, soft: 0.96 });
+  ink.inkBlob(g, 420, 900, 680, 130, { color: "#b7a37f", alpha: 0.12, seed: 54, layers: 2, soft: 0.96 });
+  ink.inkBlob(g, 1380, 880, 560, 120, { color: "#b7a37f", alpha: 0.12, seed: 55, layers: 2, soft: 0.96 });
 
-  // 极淡远山
-  drawSongMountain(g, [[-389, 540], [-300, 470], [-220, 432], [-140, 462], [-60, 420], [20, 450], [110, 430], [200, 468], [300, 458], [420, 496], [540, 520], [700, 520], [820, 488], [940, 452], [1040, 468], [1150, 424], [1240, 452], [1310, 434], [1389, 460], [1389, 600], [-389, 600]], { seed: 11, alpha: 0.26, top: "#70929a", mid: "#8fa89e", low: "#b9b49a", dots: 40, lineW: 2.4, blobs: 5, wipes: 8 });
-  drawSongMountain(g, [[-389, 620], [-320, 560], [-260, 548], [-200, 590], [-150, 620], [-100, 640], [-40, 630], [20, 650], [80, 668], [130, 660], [190, 690], [260, 700], [320, 700], [360, 730], [-389, 740]], { seed: 12, alpha: 0.34, top: "#5c8387", mid: "#7d9b86", low: "#a79978", dots: 70, lineW: 3.0, blobs: 6, wipes: 10 });
-  drawSongMountain(g, [[1020, 730], [1060, 650], [1110, 600], [1160, 590], [1210, 610], [1250, 590], [1300, 620], [1340, 590], [1389, 570], [1389, 760], [1020, 760]], { seed: 13, alpha: 0.34, top: "#5c8387", mid: "#7d9b86", low: "#a79978", dots: 70, lineW: 3.0, blobs: 6, wipes: 10 });
+  // 极淡远山：横贯整幅图卷的天际线
+  drawSongMountain(g, [[-420, 556], [-340, 488], [-260, 444], [-180, 466], [-100, 426], [-20, 452], [70, 432], [160, 470], [260, 458], [350, 490], [450, 504], [560, 502], [660, 468], [760, 440], [860, 454], [960, 420], [1050, 448], [1150, 402], [1250, 434], [1340, 388], [1430, 418], [1520, 360], [1610, 398], [1700, 372], [1760, 386], [1760, 660], [-420, 660]], { seed: 11, clipFissures: true, alpha: 0.24, top: "#70929a", mid: "#8fa89e", low: "#b9b49a", dots: 70, lineW: 2.6, blobs: 9, wipes: 12 });
+  drawSongMountain(g, [[-420, 666], [-350, 592], [-290, 566], [-230, 604], [-180, 634], [-120, 652], [-60, 640], [0, 656], [70, 676], [130, 670], [200, 700], [270, 706], [330, 702], [386, 736], [-420, 760]], { seed: 12, clipFissures: true, alpha: 0.32, top: "#5c8387", mid: "#7d9b86", low: "#a79978", dots: 70, lineW: 3.0, blobs: 6, wipes: 10 });
+  drawSongMountain(g, [[900, 640], [960, 552], [1020, 512], [1080, 494], [1150, 466], [1220, 494], [1300, 466], [1380, 494], [1450, 446], [1540, 474], [1640, 426], [1760, 456], [1760, 760], [900, 760]], { seed: 13, clipFissures: true, alpha: 0.30, top: "#6c9195", mid: "#88a48f", low: "#b3a687", dots: 80, lineW: 3.0, blobs: 8, wipes: 12 });
+  // 右侧高峰背后的叠嶂：镜头爬高后从峰腰与峰隙里露出
+  drawSongMountain(g, [[980, 520], [1040, 440], [1090, 390], [1140, 410], [1190, 350], [1240, 372], [1290, 310], [1340, 340], [1390, 280], [1440, 318], [1500, 250], [1560, 290], [1620, 230], [1680, 268], [1740, 240], [1760, 250], [1760, 640], [980, 640]], { seed: 14, clipFissures: true, alpha: 0.36, top: "#5d8a98", mid: "#7ba08e", low: "#aa9f80", dots: 110, lineW: 3.2, blobs: 8, wipes: 14 });
 
-  // 主峰——顶天立地的巨碑式山体
-  drawSongMountain(g, [[488, 700], [504, 640], [516, 560], [510, 482], [530, 408], [524, 330], [546, 246], [564, 160], [586, 100], [624, 70], [684, 60], [744, 67], [778, 88], [796, 136], [804, 206], [796, 262], [814, 318], [810, 388], [826, 452], [822, 520], [842, 590], [864, 650], [878, 705], [868, 740], [488, 745]], { seed: 21, alpha: 0.86, dots: 620, lineW: 7.2, fissures: 9, blobs: 20, wipes: 34, split: [0.28, 0.64] });
+  // 主峰——顶天立地的巨碑式山体（峰顶抬进图卷上方，爬高时峰尖才从画框上缘露出）
+  drawSongMountain(g, [[486, 720], [498, 650], [516, 560], [510, 482], [532, 408], [526, 330], [548, 240], [560, 150], [572, 60], [566, -10], [582, -80], [606, -138], [636, -172], [666, -186], [700, -176], [734, -140], [758, -92], [776, -28], [790, 36], [802, 104], [806, 170], [798, 236], [814, 300], [812, 378], [826, 452], [824, 520], [842, 590], [864, 650], [880, 705], [868, 740], [486, 752]], { seed: 21, clipFissures: true, alpha: 0.86, dots: 980, lineW: 7.8, fissures: 14, blobs: 28, wipes: 50, split: [0.2, 0.62] });
   // 主峰右肩
-  drawSongMountain(g, [[814, 700], [826, 610], [838, 530], [862, 470], [884, 410], [920, 384], [956, 398], [978, 446], [994, 512], [1016, 574], [1040, 630], [1060, 700], [1038, 745], [818, 745]], { seed: 22, alpha: 0.78, dots: 260, lineW: 6.0, fissures: 5, blobs: 10, wipes: 16, top: "#356c80", mid: "#547f67", low: "#967650", split: [0.26, 0.62] });
+  drawSongMountain(g, [[814, 700], [826, 610], [838, 530], [862, 470], [884, 410], [920, 384], [956, 398], [978, 446], [994, 512], [1016, 574], [1040, 630], [1060, 700], [1038, 745], [818, 745]], { seed: 22, clipFissures: true, alpha: 0.78, dots: 260, lineW: 6.0, fissures: 5, blobs: 10, wipes: 16, top: "#356c80", mid: "#547f67", low: "#967650", split: [0.26, 0.62] });
   // 左肩峰
-  drawSongMountain(g, [[120, 710], [128, 620], [122, 540], [140, 470], [164, 410], [192, 372], [226, 352], [262, 364], [292, 402], [310, 460], [330, 520], [346, 590], [362, 650], [388, 710], [370, 748], [116, 748]], { seed: 23, alpha: 0.74, dots: 210, lineW: 5.4, fissures: 4, blobs: 9, wipes: 14, top: "#3c7181", mid: "#5a876b", low: "#9b7c55", split: [0.3, 0.68] });
-  // 右侧远峰
-  drawSongMountain(g, [[1030, 710], [1052, 630], [1064, 560], [1090, 490], [1104, 420], [1132, 372], [1170, 352], [1204, 366], [1236, 402], [1252, 462], [1278, 530], [1296, 610], [1326, 680], [1346, 710], [1330, 748], [1038, 748]], { seed: 24, alpha: 0.68, dots: 190, lineW: 5.0, fissures: 4, blobs: 8, wipes: 12, top: "#46788a", mid: "#659076", low: "#a18560", split: [0.34, 0.7] });
-  // 左、右出血侧的远峰
-  drawSongMountain(g, [[VIEW_L, 700], [-360, 610], [-330, 540], [-290, 480], [-250, 440], [-214, 450], [-190, 500], [-168, 570], [-140, 640], [-110, 700], [-120, 748], [VIEW_L, 748]], { seed: 25, alpha: 0.6, dots: 150, lineW: 4.6, fissures: 3, blobs: 7, wipes: 10, top: "#44788a", mid: "#638f78", low: "#a0855e" });
-  drawSongMountain(g, [[1280, 720], [1300, 640], [1320, 560], [1348, 500], [1370, 470], [VIEW_R, 480], [VIEW_R, 740], [1280, 748]], { seed: 26, alpha: 0.58, dots: 130, lineW: 4.4, fissures: 3, blobs: 6, wipes: 9, top: "#44788a", mid: "#638f78", low: "#a0855e" });
-  // 主峰顶的矾头与丛树
+  drawSongMountain(g, [[120, 710], [128, 620], [122, 540], [140, 470], [164, 410], [192, 372], [226, 352], [262, 364], [292, 402], [310, 460], [330, 520], [346, 590], [362, 650], [388, 710], [370, 748], [116, 748]], { seed: 23, clipFissures: true, alpha: 0.74, dots: 210, lineW: 5.4, fissures: 4, blobs: 9, wipes: 14, top: "#3c7181", mid: "#5a876b", low: "#9b7c55", split: [0.3, 0.68] });
+  // 主峰左后侧的高岭
+  drawSongMountain(g, [[-40, 690], [-16, 610], [10, 540], [42, 470], [72, 414], [102, 390], [138, 404], [164, 452], [184, 520], [206, 588], [226, 650], [246, 700], [230, 748], [-30, 748]], { seed: 24, clipFissures: true, alpha: 0.58, dots: 160, lineW: 4.8, fissures: 3, blobs: 8, wipes: 12, top: "#46788a", mid: "#659076", low: "#a18560", split: [0.34, 0.7] });
+  // 左出血侧远峰
+  drawSongMountain(g, [[-420, 700], [-390, 620], [-360, 548], [-326, 488], [-286, 448], [-250, 460], [-222, 510], [-198, 578], [-170, 646], [-140, 700], [-150, 748], [-420, 748]], { seed: 25, clipFissures: true, alpha: 0.6, dots: 150, lineW: 4.6, fissures: 3, blobs: 7, wipes: 10, top: "#44788a", mid: "#638f78", low: "#a0855e" });
+
+  // 右侧第一座高峰——上坡尽头的主角山体
+  drawSongMountain(g, [[1010, 760], [1032, 680], [1050, 600], [1070, 520], [1088, 440], [1116, 360], [1140, 290], [1166, 220], [1190, 150], [1208, 80], [1224, 20], [1248, -38], [1278, -78], [1310, -96], [1344, -84], [1370, -48], [1392, 10], [1408, 78], [1426, 150], [1440, 226], [1464, 300], [1478, 374], [1496, 448], [1520, 520], [1540, 600], [1560, 680], [1580, 760], [1550, 800], [1040, 800]], { seed: 27, clipFissures: true, alpha: 0.86, dots: 940, lineW: 7.4, fissures: 14, blobs: 28, wipes: 46, split: [0.22, 0.62] });
+  // 最右高峰——高处云端的收束（峰顶在画框上方，爬到终点仍压在画框上缘）
+  drawSongMountain(g, [[1430, 760], [1460, 680], [1484, 600], [1506, 520], [1532, 442], [1556, 364], [1580, 290], [1606, 218], [1632, 150], [1654, 88], [1670, 26], [1686, -40], [1702, -104], [1720, -158], [1740, -182], [1760, -190], [1760, 780], [1620, 800], [1470, 800]], { seed: 28, clipFissures: true, alpha: 0.82, dots: 620, lineW: 6.8, fissures: 9, blobs: 20, wipes: 32, top: "#336b80", mid: "#538169", low: "#977a55", split: [0.22, 0.62] });
+
+  // 主峰顶的矾头与丛树（随峰顶抬到 y≈-180）
   for (let i = 0; i < 7; i++) {
-    const bx = 598 + i * 26 + (i % 2) * 9, by = 76 + (i % 3) * 12;
-    g.strokeStyle = withAlpha(INK, 0.5); g.lineWidth = 2.2; g.beginPath(); g.arc(bx, by + 14, 15 + (i % 3) * 4, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
+    const bx = 610 + i * 20 + (i % 2) * 7, by = -148 + (i % 3) * 10;
+    g.strokeStyle = withAlpha(INK, 0.5); g.lineWidth = 2.2; g.beginPath(); g.arc(bx, by + 14, 13 + (i % 3) * 4, Math.PI * 1.1, Math.PI * 1.9); g.stroke();
   }
-  for (let i = 0; i < 12; i++) {
-    const px = 598 + i * 15 + (i % 3) * 6, py = 66 - (i % 2) * 4 + (i % 4) * 3;
-    drawSongPine(g, px, py + 8, 30 + (i % 3) * 8, (i % 2 ? 1 : -1) * 3, 200 + i, { w: 3.2, tiers: 3, leafScale: 0.52 });
+  const summitPines = [[608, -152], [620, -158], [631, -166], [643, -172], [654, -178], [668, -184], [680, -183], [692, -180], [704, -174], [716, -162], [728, -150], [740, -134]];
+  for (let i = 0; i < summitPines.length; i++) {
+    drawSongPine(g, summitPines[i][0], summitPines[i][1], 30 + (i % 3) * 8, (i % 2 ? 1 : -1) * 3, 200 + i, { w: 3.2, tiers: 3, leafScale: 0.52 });
   }
-  // 山腰瀑布：自右肩裂谷垂落
+  const pines27 = [[1262, -66], [1274, -72], [1288, -82], [1302, -92], [1314, -94], [1328, -88], [1342, -82], [1354, -70]];
+  for (let i = 0; i < pines27.length; i++) drawSongPine(g, pines27[i][0], pines27[i][1], 24 + (i % 3) * 7, (i % 2 ? 1 : -1) * 2.5, 240 + i, { w: 2.8, tiers: 3, leafScale: 0.48 });
+  const pines28 = [[1688, -156], [1700, -160], [1712, -170], [1724, -180], [1736, -182], [1748, -180]];
+  for (let i = 0; i < pines28.length; i++) drawSongPine(g, pines28[i][0], pines28[i][1], 22 + (i % 3) * 6, (i % 2 ? 1 : -1) * 2.5, 260 + i, { w: 2.8, tiers: 3, leafScale: 0.48 });
+
+  // 山腰瀑布：主峰右肩裂谷、左肩细瀑、右侧高峰飞瀑
   drawSongWaterfall(g, [[780, 250], [784, 320], [778, 396], [786, 470], [782, 540], [788, 590]], 9, 18, 231);
-  // 左肩细瀑
   drawSongWaterfall(g, [[258, 392], [260, 432], [256, 470], [258, 505]], 4.5, 8, 237, { color: "#edf2e5" });
+  drawSongWaterfall(g, [[1330, 196], [1324, 260], [1332, 326], [1326, 404], [1334, 472], [1328, 542]], 6.5, 15, 232);
 
   // 云雾：自山腰横过，遮断山脚
-  ink.inkMist(g, VIEW_L, 470, VIEW_W, 200, { color: "#f4eddb", alpha: 0.5, seed: 61, bands: 4 });
-  ink.inkMist(g, 250, 545, 760, 180, { color: "#f8f2e4", alpha: 0.68, seed: 62, bands: 5 });
-  ink.inkMist(g, VIEW_L, 600, VIEW_W, 190, { color: "#f4eddb", alpha: 0.5, seed: 63, bands: 4 });
+  ink.inkMist(g, WIDE_X0, 440, WIDE_W, 210, { color: "#f4eddb", alpha: 0.42, seed: 61, bands: 4 });
+  ink.inkMist(g, 250, 520, 800, 180, { color: "#f8f2e4", alpha: 0.62, seed: 62, bands: 5 });
+  ink.inkMist(g, WIDE_X0, 590, WIDE_W, 190, { color: "#f4eddb", alpha: 0.40, seed: 63, bands: 4 });
+  ink.inkMist(g, 1010, 300, 760, 190, { color: "#f8f2e4", alpha: 0.46, seed: 64, bands: 4 });
+  ink.inkMist(g, 960, 500, 800, 160, { color: "#f4eddb", alpha: 0.38, seed: 66, bands: 3 });
   // 云头小卷
   inkCurl(g, 360, 590, 26, 2.5, -1, 1.3, { color: "#6e8a84", width: 3.2, alpha: 0.34, seed: 71 });
   inkCurl(g, 420, 610, 20, 0.8, -1, 1.25, { color: "#6e8a84", width: 2.8, alpha: 0.3, seed: 72 });
   inkCurl(g, 880, 580, 24, 2.1, -1, 1.3, { color: "#6e8a84", width: 3.0, alpha: 0.32, seed: 73 });
-  inkCurl(g, 1140, 610, 22, 0.5, 1, 1.25, { color: "#6e8a84", width: 2.8, alpha: 0.3, seed: 74 });
+  inkCurl(g, 1110, 418, 22, 0.5, 1, 1.25, { color: "#6e8a84", width: 2.8, alpha: 0.3, seed: 74 });
+  inkCurl(g, 1450, 386, 24, 1.5, -1, 1.3, { color: "#6e8a84", width: 3.0, alpha: 0.3, seed: 75 });
+  inkCurl(g, 1640, 330, 20, 0.4, 1, 1.25, { color: "#6e8a84", width: 2.8, alpha: 0.28, seed: 76 });
 
-  // 山脚：苍松怪石与溪涧
-  drawSongRock(g, 214, 800, 230, 104, 301, { alpha: 0.92 });
-  drawSongRock(g, 356, 812, 136, 68, 302, { alpha: 0.86 });
-  drawSongRock(g, 110, 818, 150, 70, 303, { alpha: 0.8 });
-  drawSongPine(g, 172, 780, 330, -26, 311, { w: 12 });
-  drawSongPine(g, 268, 790, 260, 24, 312, { w: 10 });
-  drawSongPine(g, 330, 800, 180, 16, 313, { w: 7, tiers: 5, leafScale: 0.9 });
-  drawSongRock(g, 1090, 804, 240, 112, 321, { alpha: 0.9 });
-  drawSongRock(g, 1226, 826, 170, 76, 322, { alpha: 0.82 });
-  drawSongPine(g, 1128, 780, 330, 26, 331, { w: 12 });
-  drawSongPine(g, 1050, 792, 230, -20, 332, { w: 9 });
-  drawSongPine(g, 1206, 802, 200, -14, 333, { w: 8, tiers: 5, leafScale: 0.9 });
-  // 左出血侧松林
+  // 山径脚下的山坡体：贴着山径中线以下填实，让山道坐在山体上而不是浮在纸面
+  const under = [];
+  for (let x = WIDE_X0; x <= WIDE_X1; x += 40) under.push([x, widePathYatX(x) + 14 + 6 * Math.sin(x * 0.013 + 1.2)]);
+  under.push([WIDE_X1, WIDE_Y1], [WIDE_X0, WIDE_Y1]);
+  drawSongMountain(g, under, { seed: 29, clipFissures: true, alpha: 0.58, top: "#6f8f7d", mid: "#9a9876", low: "#b29a72", dots: 260, lineW: 3.4, fissures: 3, blobs: 16, wipes: 24, split: [0.2, 0.56], dry: 0.26 });
+
+  // 山径两侧的苍松怪石：上坡侧扎根在路沿（随后被路面盖住根脚），前景怪石压在路下
+  const ay = widePathYatX;
+  const upperRock = (x, w, h, seed, alpha = 0.9) => drawSongRock(g, x, ay(x) - 12 - 0.44 * h, w, h, seed, { alpha });
+  const lowerRock = (x, w, h, seed, alpha = 0.82) => drawSongRock(g, x, ay(x) + 16 + 0.72 * h, w, h, seed, { alpha });
+  const upperPine = (x, off, h, lean, seed, o = {}) => drawSongPine(g, x, ay(x) - off, h, lean, seed, o);
+  // 左段山脚
   drawSongPine(g, -230, 800, 300, 20, 341, { w: 11 });
-  drawSongPine(g, -120, 812, 220, -14, 342, { w: 8 });
-  // 溪涧：瀑布自云雾中泻下，绕右侧山石
-  g.save();
-  const stream = [[698, 600], [716, 640], [760, 686], [830, 726], [920, 760], [1010, 802], [1080, 856], [1120, 910], [1160, 960], [1200, 1010]];
-  const ds = dense(stream, 12);
-  ribbon(g, ds, (u) => 16 + 78 * u * u, withAlpha("#b7d2c6", 0.42));
-  const Es = ribbonEdges(ds, (u) => 16 + 78 * u * u);
-  ink.inkStroke(g, Es.left, { color: "#40666a", width: 2.8, alpha: 0.42, seed: 351, wobble: 1.0, taper: true, step: 6, passes: 1 });
-  ink.inkStroke(g, Es.right, { color: "#40666a", width: 2.8, alpha: 0.42, seed: 352, wobble: 1.0, taper: true, step: 6, passes: 1 });
-  g.strokeStyle = withAlpha("#f8f5e8", 0.7); g.lineWidth = 2.0; g.lineCap = "round";
-  const rngS = seededRandom(353);
-  for (let i = 0; i < 26; i++) {
-    const x = 760 + rngS() * 520, y = 700 + ((x - 760) / 520) * 250 + rngS() * 60;
-    const len = 16 + rngS() * 30;
-    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + len * 0.5, y - 3, x + len, y + 2); g.stroke();
-  }
-  g.restore();
+  drawSongPine(g, -120, 806, 220, -14, 342, { w: 8 });
+  upperPine(18, 10, 210, -10, 343, { w: 7.5, tiers: 6 });
+  upperRock(-34, 150, 78, 303, 0.84);
+  // 第一段石坡与平台
+  upperRock(170, 150, 84, 302);
+  upperRock(300, 190, 92, 301, 0.92);
+  upperRock(404, 120, 62, 304, 0.86);
+  upperPine(262, 10, 285, -22, 311, { w: 11 });
+  upperPine(345, 10, 240, 20, 312, { w: 9.5 });
+  lowerRock(320, 220, 110, 321, 0.82);
+  lowerRock(212, 150, 80, 322, 0.78);
+  // 第二段石坡与平台（主瀑布下方）
+  upperRock(500, 170, 86, 303);
+  upperRock(690, 240, 100, 305, 0.92);
+  upperPine(566, 10, 228, 16, 332, { w: 9 });
+  upperPine(648, 10, 296, -22, 333, { w: 11 });
+  upperPine(788, 10, 186, 14, 335, { w: 8, tiers: 5, leafScale: 0.9 });
+  lowerRock(620, 200, 96, 323, 0.82);
+  lowerRock(742, 150, 76, 324, 0.78);
+  // 第三段石坡与平台
+  upperRock(872, 172, 84, 306);
+  upperRock(1090, 230, 96, 307, 0.92);
+  upperPine(832, 10, 262, -18, 336, { w: 10.5 });
+  upperPine(1030, 10, 290, 20, 338, { w: 11 });
+  upperPine(1100, 10, 236, -16, 339, { w: 9 });
+  lowerRock(1048, 220, 100, 325, 0.82);
+  lowerRock(1164, 160, 78, 326, 0.78);
+  // 第四段石坡与高台
+  upperRock(1248, 180, 88, 308);
+  upperRock(1430, 220, 98, 309, 0.92);
+  upperPine(1218, 10, 250, -18, 341, { w: 10 });
+  upperPine(1322, 10, 228, 16, 342, { w: 8.8 });
+  upperPine(1390, 10, 286, 18, 343, { w: 10.5 });
+  upperPine(1466, 10, 236, -16, 344, { w: 9 });
+  lowerRock(1270, 200, 100, 327, 0.82);
+  lowerRock(1454, 220, 104, 328, 0.82);
+  lowerRock(1540, 150, 80, 329, 0.78);
+  // 第五段石坡（终点）
+  upperRock(1610, 170, 84, 310);
+  upperRock(1720, 170, 80, 311);
+  upperPine(1592, 10, 250, -18, 346, { w: 10 });
+  upperPine(1680, 10, 208, 16, 347, { w: 8.5 });
+  lowerRock(1610, 200, 96, 330, 0.82);
+  lowerRock(1700, 180, 86, 331, 0.80);
 
-  // 山径：蜿蜒青石路（自左下绕至山脚，托住小小骑者）
-  // 卷轴世界里鹈鹕的世界 x 在 local 1.0–2.45 间从约 -90 推进到 340；山径这一段抬平到 y≈842，让小鹈鹕稳稳踏在路上
-  const pguide = [[-350, 892], [-230, 852], [-100, 843], [20, 842], [160, 842], [300, 840], [420, 838], [520, 836], [590, 814], [650, 794], [710, 791], [820, 762], [920, 742], [1040, 730], [1170, 744], [1290, 726], [VIEW_R, 716]];
-  const pd = dense(pguide, 12);
+  // 山径：蜿蜒青石路。中线即 WIDE_PATH_D，全程承托小鹈鹕的取样点 (cx, Py(cx))。
+  const pd = WIDE_PATH_D;
   const pw = (u) => 24 + 18 * Math.sin(u * Math.PI * 1.15 + 0.25);
-  ribbon(g, pd, pw, "rgba(214,196,158,0.9)");
+  ribbon(g, pd, pw, "rgba(214,196,158,0.92)");
   const Ep = ribbonEdges(pd, pw);
   ink.inkStroke(g, Ep.left, { color: "#4c5a4e", width: 2.6, alpha: 0.55, seed: 361, wobble: 1.3, taper: true, step: 6, passes: 1 });
   ink.inkStroke(g, Ep.right, { color: "#4c5a4e", width: 2.6, alpha: 0.5, seed: 362, wobble: 1.3, taper: true, step: 6, passes: 1 });
   // 青石阶缝
   g.save(); g.strokeStyle = withAlpha("#4a554a", 0.42); g.lineWidth = 1.7; g.lineCap = "round";
-  for (let i = 10; i < pd.length - 10; i += 8) {
+  for (let i = 6; i < pd.length - 6; i += 6) {
     const a = Ep.left[i], b = Ep.right[i];
     g.beginPath(); g.moveTo(lerp(a[0], b[0], 0.12), lerp(a[1], b[1], 0.12)); g.lineTo(lerp(a[0], b[0], 0.88), lerp(a[1], b[1], 0.88)); g.stroke();
   }
   g.restore();
-  // 路沿苔点与草
+  // 石面上的浅色高光
+  g.save(); g.strokeStyle = "rgba(250,244,226,0.5)"; g.lineWidth = 2.2; g.lineCap = "round";
+  for (let i = 8; i < pd.length - 8; i += 10) {
+    const a = Ep.left[i], b = Ep.right[i];
+    g.beginPath(); g.moveTo(lerp(a[0], b[0], 0.3), lerp(a[1], b[1], 0.3)); g.lineTo(lerp(a[0], b[0], 0.62), lerp(a[1], b[1], 0.62)); g.stroke();
+  }
+  g.restore();
+  // 路沿苔点、草与小石
   const rngP = seededRandom(363);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 100; i++) {
     const k = Math.floor(rngP() * (pd.length - 2)) + 1;
     const edge = rngP() < 0.5 ? Ep.left : Ep.right;
     const x = edge[k][0] + (rngP() - 0.5) * 12, y = edge[k][1] + (rngP() - 0.5) * 8;
     if (rngP() < 0.4) { g.fillStyle = withAlpha("#355442", 0.5); g.beginPath(); g.ellipse(x, y, 3 + rngP() * 3, 2 + rngP() * 2, rngP() * 2, 0, TAU); g.fill(); }
     else { ink.inkStroke(g, [[x, y], [x + (rngP() - 0.5) * 8, y - 8 - rngP() * 10]], { color: "#3d5b48", width: 1.9, alpha: 0.6, seed: 370 + i, wobble: 0.3, taper: true, step: 3, passes: 1 }); }
   }
-  // 前景坡脚（压住底边）
-  drawSongRock(g, -250, 940, 300, 110, 381, { alpha: 0.82 });
-  drawSongRock(g, 1310, 938, 250, 96, 382, { alpha: 0.8 });
-  ink.inkMist(g, VIEW_L, 800, VIEW_W, 130, { color: "#f3ecd9", alpha: 0.26, seed: 65, bands: 2 });
+  // 路下山涧：自岩隙里跌落的细流
+  g.save();
+  const stream2 = [[1226, 748], [1272, 786], [1310, 828], [1348, 874], [1384, 926], [1420, 982], [1444, 1010]];
+  const ds2 = dense(stream2, 12);
+  const sw2 = (u) => 8 + 46 * u * u;
+  ribbon(g, ds2, sw2, "rgba(183,210,198,0.42)");
+  const Es2 = ribbonEdges(ds2, sw2);
+  ink.inkStroke(g, Es2.left, { color: "#40666a", width: 2.4, alpha: 0.4, seed: 351, wobble: 1.0, taper: true, step: 6, passes: 1 });
+  ink.inkStroke(g, Es2.right, { color: "#40666a", width: 2.4, alpha: 0.4, seed: 352, wobble: 1.0, taper: true, step: 6, passes: 1 });
+  const rngS = seededRandom(353);
+  g.strokeStyle = withAlpha("#f8f5e8", 0.66); g.lineWidth = 2.0; g.lineCap = "round";
+  for (let i = 0; i < 20; i++) {
+    const u = 0.25 + rngS() * 0.7;
+    const idx = Math.min(ds2.length - 2, Math.floor(u * (ds2.length - 1)));
+    const p = ds2[idx];
+    const len = 14 + rngS() * 24;
+    g.beginPath(); g.moveTo(p[0] - 14 + rngS() * 28, p[1] + rngS() * 20 - 10); g.quadraticCurveTo(p[0], p[1] - 3, p[0] + len, p[1] + 4); g.stroke();
+  }
+  g.restore();
+  // 前景底边坡脚
+  drawSongRock(g, -250, 952, 300, 110, 381, { alpha: 0.82 });
+  drawSongRock(g, 420, 986, 260, 100, 382, { alpha: 0.78 });
+  drawSongRock(g, 900, 962, 280, 100, 383, { alpha: 0.76 });
+  drawSongRock(g, 1330, 930, 260, 96, 384, { alpha: 0.78 });
+  drawSongRock(g, 1600, 890, 250, 96, 385, { alpha: 0.8 });
+  ink.inkMist(g, WIDE_X0, 820, WIDE_W, 170, { color: "#f3ecd9", alpha: 0.22, seed: 65, bands: 3 });
+  ink.inkMist(g, WIDE_X0, 690, WIDE_W, 120, { color: "#f3ecd9", alpha: 0.14, seed: 67, bands: 2 });
 }
 
 /* ============================== 标题卡 ============================== */
@@ -920,7 +1038,7 @@ function drawSongRig(ctx, pose, t, local, mini) {
 function drawSongWideColophon(ctx, alpha) {
   if (alpha <= 0.01) return;
   ctx.save(); ctx.globalAlpha *= alpha;
-  // 卷轴世界中全景只露出世界左段，题款放在主峰右肩上方留白处（随 dx 从右侧滚入，约 local 1.45–2.0 可见）
+  // 题款刻在图卷主峰右肩上方留白处，随图卷一起滚动/上移（全景观赏段滚入画框）
   const col = "溪山行旅";
   for (let i = 0; i < col.length; i++) drawText(ctx, col[i], 900, 148 + i * 38, { size: 32, family: "kai", weight: "bold", color: "#32463f", align: "center", baseline: "middle" });
   const col2 = "鹈鹕版";
@@ -930,7 +1048,7 @@ function drawSongWideColophon(ctx, alpha) {
 }
 
 function drawSongCaption(ctx, local) {
-  const a = window01(local, 2.5, 5.0, 0.25);
+  const a = window01(local, 1.9, 5.7, 0.28);
   if (a <= 0.01) return;
   ctx.save(); ctx.globalAlpha *= a;
   const x = 40, y = 926, w = 388, h = 48;
@@ -941,12 +1059,15 @@ function drawSongCaption(ctx, local) {
   ctx.restore();
 }
 
-const BG_WIDE = "s05_song_wide_v4";
+const BG_WIDE = "s05_song_wide_v5_scroll";
 const BG_CLOSE = "s05_song_close_v1";
 const WIDE_S = 0.15;
-// 镜头时间表：0–0.44 标准近景（过框缝接）→ 0.44–1.06 快速拉远为巨峰全景 → 保持全景到 2.0
-// → 2.0–2.45 骤然推近 → 2.45 起标准近景直到结束（含过框窗口）。
-const T_OUT0 = 0.44, T_OUT1 = 1.06, T_IN0 = 2.0, T_IN1 = 2.45;
+// 镜头时间表（近景:全景:近景 = 1:3:1，6s → 1.2s / 3.6s / 1.2s）：
+// 分界在 local 1.2 与 4.8，两侧过渡各 0.32s 居中跨在分界上：
+//   0–1.04 标准近景 → 1.04–1.36 快速拉远 → 1.36–4.64 全景（沿山径上坡）→ 4.64–4.96 推近 → 4.96–6 标准近景。
+// 过渡各按一半计入相邻镜头：近 1.04+0.16=1.20 / 全 3.28+0.32=3.60 / 近 1.04+0.16=1.20 = 1:3:1。
+// 推近沿用 easeOutCubic 前快后缓的“骤然推近”，拉远沿用 easeInOutCubic。
+const T_OUT0 = 1.04, T_OUT1 = 1.36, T_IN0 = 4.64, T_IN1 = 4.96;
 
 function songCamK(local) {
   if (local <= T_OUT0) return 1;
@@ -956,12 +1077,18 @@ function songCamK(local) {
   return 1;
 }
 
+function getSongWideLayer() {
+  return getCached(BG_WIDE, WIDE_W, WIDE_H, (g) => {
+    g.save(); g.translate(-WIDE_X0, -WIDE_Y0); drawSongWideBg(g); g.restore();
+  });
+}
+
 export default {
   id: "s05_song",
   render(ctx, t, env) {
     const local = env.local;
     const pose = computePose(t);
-    const wide = layer(BG_WIDE, drawSongWideBg);
+    const wide = getSongWideLayer();
     const close = layer(BG_CLOSE, drawSongCloseBg);
     const k = songCamK(local);
     const gust2 = window01(local, 2.34, 4.15, 0.45);
@@ -976,33 +1103,39 @@ export default {
       drawSongCloseMist(ctx, t);
       drawSongRig(ctx, pose, t, local, false);
       drawSongCloseFx(ctx, pose, t, local, gust2);
-      ctx.save(); ctx.translate(stickX, 0); drawSongCaption(ctx, local); ctx.restore();
     } else {
       const Z = Math.pow(1 / WIDE_S, k); // 全景 1 → 近景 6.667
       const rigS = Z * WIDE_S;           // 小鹈鹕与全景保持 0.15 的比例，k→1 时净尺度=1
-      // 巨峰全景：围绕鹈鹕当前的世界锚点 Q 缩放；dx 让全景继续随卷轴向左滚动
+      const track = songWideTrack(local, dx);
+      const ca = smoothstep(0.34, 0.88, k);
+      // 巨峰全景：围绕鹈鹕当前的世界锚点 Q 缩放；图卷按 songWideTrack 随山径上坡下移、随额外前滚平移
       ctx.save();
       ctx.translate(Qx, Qy); ctx.scale(Z, Z); ctx.translate(-Qx, -Qy);
-      drawLayer(ctx, wide);
+      ctx.drawImage(wide, WIDE_X0 + track.shiftX, WIDE_Y0 + track.shiftY, WIDE_W, WIDE_H);
       if (k < 0.6) softPuff(ctx, Qx - 18, Qy - 2, 9, 0.26 * (1 - k));
+      // 题款属于图卷，随图卷一起滚动/上移
+      ctx.save(); ctx.translate(track.shiftX, track.shiftY);
+      drawSongWideColophon(ctx, smoothstep(0.7, 0.97, 1 - k));
+      ctx.restore();
       ctx.restore();
       // 推近后段：高清近景淡入（近景是世界层，不缩放、随 dx 原速滚动）
-      const ca = smoothstep(0.34, 0.88, k);
       if (ca > 0) drawLayer(ctx, close, ca);
-      // 山脚的小鹈鹕：与全景共用缩放中心 Q，屏幕恒为 (500,842)；k→1 时净尺度=1，与标准 pose 完全一致
+      // 山脚的小鹈鹕：与全景共用缩放中心 Q，屏幕恒为 (500,842)；净尺度 k→1 时=1，与标准 pose 完全一致。
+      // 石坡上按山径切线微微前倾（绕 Q 旋转，锚点不动；平台与近景旋转回 0）。
       ctx.save();
-      ctx.translate(Qx, Qy); ctx.scale(rigS, rigS); ctx.translate(-Qx, -Qy);
+      const tiltK = 1 - smoothstep(0.86, 0.995, k);
+      ctx.translate(Qx, Qy); ctx.rotate(Math.atan(track.slope) * tiltK); ctx.scale(rigS, rigS); ctx.translate(-Qx, -Qy);
       drawSongRig(ctx, pose, t, local, false);
       ctx.restore();
       // 近景尘烟（随镜头切换淡入淡出）
       const fxA = local >= T_IN0 ? smoothstep(0.88, 0.995, k) : smoothstep(0.9, 0.999, k);
       if (fxA > 0.01) { ctx.save(); ctx.globalAlpha *= fxA; drawSongCloseFx(ctx, pose, t, local, gust2); ctx.restore(); }
-      drawSongWideColophon(ctx, smoothstep(0.7, 0.97, 1 - k));
     }
+    // 题注：爬坡段（全景 1.9s 起）淡入，跨过推近保持到后段近景，local 5.7 淡出；5.85 已干净
+    ctx.save(); ctx.translate(stickX, 0); drawSongCaption(ctx, local); ctx.restore();
     const titleA = 1 - smoothstep(5.68, 5.83, local);
     if (titleA > 0.001) {
       ctx.save(); ctx.globalAlpha *= titleA; ctx.translate(stickX, 0); drawSongTitle(ctx); ctx.restore();
     }
   },
 };
-

@@ -750,9 +750,8 @@ function drawGlass(ctx, t, m) {
 // ---------------------------------------------------------------------------
 // 主渲染
 // ---------------------------------------------------------------------------
-function render(ctx, t, env) {
+function drawScope(ctx, t, env, local) {
   const start = env.seg.start;
-  const local = t - start;
   const knobCue = CUES.scopeKnob - start;   // 2.0
   const snapCue = CUES.scopeSnap - start;   // 3.0
 
@@ -764,19 +763,14 @@ function render(ctx, t, env) {
   const settle = local > snapCue ? Math.exp(-(local - snapCue) * 12) * Math.sin((local - snapCue) * 42) : 0;
   const settleAmp = Math.max(0, settle) * 4.2;
 
-  // 卷轴位移：圆屏组件（玻璃、刻度、荧光线稿）以主角本地位姿为中心，
-  // 仪器外壳、旋钮与左右面板留在世界层，随版块一起向左滚动。
-  const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
-  const crtShift = -dx;
-
   // 静态机身（不含 CRT）
   const panel = kit.getCached('s16_panel_v5', 1778, 1000, (g) => { drawPanelStatic(g); });
   ctx.drawImage(panel, LEFT, 0, 1778, 1000);
-  // 标题铭牌固定在屏幕顶部，版块推进途中仍清晰可读
+  // 标题铭牌
   const titleLayer = kit.getCached('s16_title_v1', 1778, 110, (g) => { g.translate(-LEFT, 0); drawTitleOverlay(g); });
-  ctx.drawImage(titleLayer, LEFT - dx, 0, 1778, 110);
+  ctx.drawImage(titleLayer, LEFT, 0, 1778, 110);
 
-  // 动态旋钮、灯与手（在屏幕圆之外，留在世界层随版块滑动）
+  // 动态旋钮、灯与手（在屏幕圆之外）
   drawKnob(ctx, -260, 418, 64, -0.7);
   drawKnob(ctx, -92, 418, 54, 0.5);
   drawKnob(ctx, -100, 716, 46, 1.15);
@@ -821,17 +815,10 @@ function render(ctx, t, env) {
 
   drawHand(ctx, local);
 
-  // CRT 圆屏组件跟随主角（local 3.0 时 dx=0，与原构图重合）
+  // CRT 圆屏组件
   ctx.save();
-  ctx.translate(crtShift, 0);
   const crtStatic = kit.getCached('s16_crt_static_v1', CRT_CACHE.size, CRT_CACHE.size, (g) => { g.translate(-CRT_CACHE.x, -CRT_CACHE.y); drawCrtStatic(g); });
   ctx.drawImage(crtStatic, CRT_CACHE.x, CRT_CACHE.y, CRT_CACHE.size, CRT_CACHE.size);
-
-  // 圆屏内部是“圆屏局部坐标”：固定刻度与 pose 共用圆心 (500,540)。
-  // 舞台已把 pose 平移 -dx 让其在屏幕上居中，而圆屏也平移了 -dx；二者只能取其一，
-  // 所以这里临时清零 pose 的全局位移，让线稿随圆屏局部坐标一起平移（屏幕仍居中）。
-  const savedPoseShift = getPoseShiftX();
-  setPoseShiftX(0);
 
   // CRT 内动态内容
   ctx.save();
@@ -911,13 +898,11 @@ function render(ctx, t, env) {
   drawGlass(ctx, t, m);
   ctx.restore();
   ctx.restore();
-  setPoseShiftX(savedPoseShift);
 
   // 复原瞬间的小电弧/火花
   if (local >= snapCue && local < snapCue + 0.3) {
     const u = (local - snapCue) / 0.3;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.translate(crtShift, 0);
     for (let i = 0; i < 10; i++) {
       const a = hash01(i, 3, 7) * TAU, r1 = 90 + u * 210 + hash01(i, 5) * 60, r2 = r1 + 26 + hash01(i, 9) * 40;
       ctx.strokeStyle = gr((1 - u) * 0.55); ctx.lineWidth = 2.2; ctx.lineCap = 'round';
@@ -929,7 +914,26 @@ function render(ctx, t, env) {
   const seamGlow = Math.max(0, 1 - Math.abs(local) / 0.5) * 0.1 + Math.max(0, 1 - Math.abs(local - 6) / 0.5) * 0.1;
   if (seamGlow > 0.001) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = gr(seamGlow); ctx.beginPath(); ctx.arc(CR.cx + crtShift, CR.cy, CR.r - 8, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.fillStyle = gr(seamGlow); ctx.beginPath(); ctx.arc(CR.cx, CR.cy, CR.r - 8, 0, TAU); ctx.fill(); ctx.restore();
+  }
+}
+
+function render(ctx, t, env) {
+  const start = env.seg.start;
+  const local = t - start;
+  // 卷轴世界：整台示波器（机身、CRT、标题、旋钮、手、线稿）按本地 3.0 的构图画在固定的屏幕原位，
+  // 镜头位移只由舞台对画框的 clip 体现。抵消舞台的 translate(dx)，并清零骨架随舞台施加的 -dx 位移，
+  // 让场景内部坐标与预览（local 3.0）一致。
+  const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+  const savedPoseShift = getPoseShiftX();
+  ctx.save();
+  ctx.translate(-dx, 0);
+  setPoseShiftX(0);
+  try {
+    drawScope(ctx, t, env, local);
+  } finally {
+    setPoseShiftX(savedPoseShift);
+    ctx.restore();
   }
 }
 

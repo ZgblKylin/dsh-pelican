@@ -770,16 +770,17 @@ function drawGifFrame(g, pose, tq, dx = 0) {
 // ---------------------------------------------------------------------------
 // 主渲染
 // ---------------------------------------------------------------------------
-function drawWindowDynamic(ctx, pose, tq, local, localQ, env, scroll = false) {
+function drawWindowDynamic(ctx, pose, tq, local, localQ, env, scroll = false, pinned = false) {
   const dx = scroll && Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
   // GIF frame: 最近邻放大
   const gifBuf = kit.getCached('s18_gifbuf', GIF.sw, GIF.sh, () => {});
   const gg = gifBuf.getContext('2d');
   drawGifFrame(gg, pose, tq, dx);
   ctx.save();
-  if (scroll) {
-    // 卷轴模式：GIF 气泡（画框 + 动图 + 角标）作为“置顶小窗”以主角为中心固定在屏幕上；
+  if (scroll && !pinned) {
+    // 卷轴进场段（local<3）：GIF 气泡（画框 + 动图 + 角标）作为“置顶小窗”以主角为中心固定在屏幕上；
     // 窗口、桌面与联系人栏等世界层仍随版块左移。dx=0 时与窗口原位置完全重合。
+    // 钉屏段（local>=3）整窗已由 render 外层的 -dx 抵消，这里不能再平移，否则会双倍偏移。
     ctx.translate(-dx, 0);
     if (Math.abs(dx) > 0.75) {
       ctx.save();
@@ -787,6 +788,9 @@ function drawWindowDynamic(ctx, pose, tq, local, localQ, env, scroll = false) {
       fillRoundRect(ctx, 232, 110, 774, 782, 8, '#eaf3ff');
       ctx.restore();
     }
+  }
+  if (scroll) {
+    // 气泡外框：入场段在置顶后的屏幕原位重描；钉屏段整窗已在原位（外层 -dx），原位重描以保持与 local3 逐像素一致。
     fillRoundRect(ctx, 232, 110, 774, 782, 8, '#eaf3ff'); ctx.strokeStyle = '#7aa6da'; ctx.lineWidth = 2; ctx.stroke();
     fillRoundRect(ctx, 238, 114, 760, 772, 4, '#ffffff'); ctx.strokeStyle = '#a4c0df'; ctx.lineWidth = 1.2; ctx.stroke();
   }
@@ -803,8 +807,8 @@ function drawWindowDynamic(ctx, pose, tq, local, localQ, env, scroll = false) {
   // 2003 corner stamp
   fillRoundRect(ctx, GIF.x + GIF.w - 84, GIF.y + GIF.h - 26, 78, 20, 4, 'rgba(10,22,54,0.78)');
   drawText(ctx, '2003 · GIF', GIF.x + GIF.w - 45, GIF.y + GIF.h - 12, { size: 11.5, family: 'mono', color: '#ffe88a', align: 'center' });
-  // 置顶提示小签（动图小窗离开窗口原位时才出现）
-  if (scroll && Math.abs(dx) > 24) {
+  // 置顶提示小签（仅进场段动图小窗离开窗口原位时出现）
+  if (scroll && !pinned && Math.abs(dx) > 24) {
     fillRoundRect(ctx, 838, 122, 148, 26, 6, 'rgba(255,243,170,0.95)'); ctx.strokeStyle = '#d7a33a'; ctx.lineWidth = 1.4; ctx.stroke();
     drawText(ctx, '置顶播放 · 跟随', 912, 140, { size: 13.5, weight: '700', family: 'hei', color: '#8a5a12', align: 'center', letterSpacing: 0.6 });
   }
@@ -844,6 +848,12 @@ function render(ctx, t, env) {
   const localQ = tq - start;
   const pose = computePose(tq);
   const scrollMode = Number.isFinite(env.scrollDx);
+  const scrollDx = scrollMode ? env.scrollDx : 0;
+  // 从 local=3 起整窗钉在 local3/dx0 的屏幕原位：场景坐标系里传 -dx 抵消舞台的 translate(dx)，
+  // 桌面、窗口框、联系人、消息区、输入框、GIF 气泡与年代标题一起留在原地；下一幕 s19 沿分隔线
+  // 从右侧左移覆盖进来（画面由舞台 clip 裁剪）。pose 仍带舞台的 -dx，GIF buffer 内照旧补 dx。
+  const pinned = scrollMode && local >= 3;
+  const pinShift = pinned ? -scrollDx : 0;
   const shakeT = local - (CUES.chatShake - start); // 3.0
 
   // 确定性窗口抖动（约 0.4s，随后完全恢复）
@@ -856,6 +866,8 @@ function render(ctx, t, env) {
   }
 
   const desktop = kit.getCached('s18_desktop_v2', 1778, 1000, (g) => drawDesktopCache(g));
+  ctx.save();
+  if (pinShift) ctx.translate(pinShift, 0);
   ctx.drawImage(desktop, LEFT, 0, 1778, 1000);
 
   const winCache = kit.getCached('s18_window_v6', 1778, 1000, (g) => drawWindowCache(g));
@@ -863,7 +875,7 @@ function render(ctx, t, env) {
   ctx.translate(sx, sy);
   ctx.drawImage(winCache, LEFT, 0, 1778, 1000);
   // 动态内容（GIF、输入框文字、状态点、toast）
-  drawWindowDynamic(ctx, pose, tq, local, localQ, env, scrollMode);
+  drawWindowDynamic(ctx, pose, tq, local, localQ, env, scrollMode, pinned);
   // 抖动时在窗口四角画速度线
   if (shakeT >= 0 && shakeT < 0.42) {
     ctx.save(); ctx.globalCompositeOperation = 'source-over';
@@ -880,13 +892,14 @@ function render(ctx, t, env) {
 
   // 卷轴途中，窗口右上的“2000 年代”会随窗口滑出屏幕右缘；此时在屏幕右侧补一枚同样的年代签，
   // 让标题卡（中文名 + 英文名 + 年代）在本地 2.0–4.0s 始终完整可读。
-  const scrollDx = scrollMode ? env.scrollDx : 0;
-  if (scrollMode && scrollDx > 170) {
+  // 钉屏段整窗已在原位，不需要再补签（否则会随 -dx 被推到屏幕右侧）。
+  if (!pinned && scrollMode && scrollDx > 170) {
     ctx.save();
     ctx.translate(-scrollDx, 0);
     drawText(ctx, '2000 年代', 1372, 79, { size: 21, weight: '700', family: 'hei', color: '#fff8b8', align: 'right', letterSpacing: 1.2, shadowColor: 'rgba(5,25,70,0.55)', shadowBlur: 0, shadowOffsetX: 1.5, shadowOffsetY: 1.5 });
     ctx.restore();
   }
+  ctx.restore();
 }
 
 export default { id: 's18_chat', render };

@@ -2,8 +2,8 @@
  * s12 梵高《星月夜》 Van Gogh: The Starry Night（1889）
  * 深蓝夜空、钴蓝/靛青旋转星云、铬黄星环与月晕、起伏山峦与教堂村庄、火焰般柏树、
  * 蓝黄短笔触流动的乡间小路；鹈鹕与单车全部由顺形体方向的厚涂短笔触堆叠而成。
- * 巨大的星云漩涡与明黄星环以 pose.wheelAngle 驱动，与车轮完全同频旋转；
- * bar2（本地 2.0–4.0s）再加强「同频共振环」高光。
+ * 巨大的星云漩涡、星与月以 pose.wheelAngle 为唯一时钟，按 SKY_SYNC 驱动到与车轮
+ * “看起来同频同速”（见常量注释）；bar2（本地 2.0–4.0s）的「同频共振环」仍直接随轮角旋转。
  */
 import * as kit from '../kit/index.js';
 import {
@@ -17,6 +17,11 @@ const { getCached, drawText, traceSmooth, roundRectPath } = kit;
 const LEFT = -3500 / 9;
 const WIDTH = 16000 / 9;
 const OUT = '#102949';
+// 可见同速齿轮比：成片 30fps 下轮角每帧走 31.2°，16 辐条车轮的对称周期为 22.5°，
+// 因此眼睛看到的是 31.2−22.5 = 8.7°/帧（0.725 rev/s）。主旋涡是 4 条旋臂（90° 周期，
+// 8.7° 不跨周期），按 8.7/31.2 = 29/104 驱动即可让旋涡的可见角位移同样为 8.7°/帧。
+// 车轮、sync rings（drawSyncRings）与车轮光晕不乘此系数，保持原样直接跟轮。
+const SKY_SYNC = 29 / 104;
 
 // ============================================================ 基础笔触工具
 function qstroke(g, x, y, ang, len, w, col, bend = 0) {
@@ -902,6 +907,7 @@ function drawWingNear(ctx, pose) {
 
 function drawSyncRings(ctx, pose, cue) {
   if (cue <= 0.01) return;
+  // 同频共振环是 bar2 的“跟轮”高光，仍直接使用 wheelAngle，不乘天空的 SKY_SYNC。
   const cx = 505, cy = 290, ang = pose.wheelAngle;
   ctx.save(); ctx.lineCap = 'round';
   for (let k = 0; k < 3; k++) {
@@ -954,15 +960,16 @@ export default {
   render(ctx, t, env) {
     const pose = computePose(t);
     const ang = pose.wheelAngle;
+    const skyAng = ang * SKY_SYNC;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     // 1) 静态夜景底：天空流带、山峦、村庄教堂、蓝黄流路
     ctx.drawImage(getBackground(), LEFT, 0, WIDTH, 1000);
-    // 2) 与车轮同频的旋转星云 + 明黄星环
-    ctx.save(); ctx.translate(505, 290); ctx.rotate(ang); ctx.drawImage(getVortex(), -300, -300, 600, 600); ctx.restore();
+    // 2) 与车轮“可见同速”的旋转星云 + 明黄星环（4 旋臂，SKY_SYNC 齿轮比）
+    ctx.save(); ctx.translate(505, 290); ctx.rotate(skyAng); ctx.drawImage(getVortex(), -300, -300, 600, 600); ctx.restore();
     // 3) 星与月晕
-    drawStarLayer(ctx, ang);
-    ctx.save(); ctx.translate(1032, 150); ctx.rotate(-ang - 0.35); ctx.drawImage(getMoon(), -180, -180, 360, 360); ctx.restore();
+    drawStarLayer(ctx, skyAng);
+    ctx.save(); ctx.translate(1032, 150); ctx.rotate(-skyAng - 0.35); ctx.drawImage(getMoon(), -180, -180, 360, 360); ctx.restore();
     // 4) 火焰般摇曳的柏树（右侧大柏树 + 左侧出血区两株）
     const sway1 = 0.013 * Math.sin(ang + 0.4), sway2 = 0.016 * Math.sin(ang + 1.8), sway3 = 0.011 * Math.sin(ang + 2.9);
     ctx.save(); ctx.translate(1292, 928); ctx.rotate(sway1); ctx.drawImage(getCypress('big'), -160, -850, 320, 850); ctx.restore();

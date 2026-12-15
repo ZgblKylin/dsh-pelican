@@ -689,7 +689,7 @@ function knockRing(ctx, x, y, r, alpha) {
   ctx.restore();
 }
 
-function drawWayangRider(ctx, pose, tq, t, local) {
+function drawWayangRider(ctx, pose, tq, t, local, ox = 0) {
   const b = pose.bike, h = pose.head;
   const rimA = 0.85;
   const leather = leatherGrad(ctx);
@@ -986,18 +986,18 @@ function drawWayangRider(ctx, pose, tq, t, local) {
   const kAlpha = cue * (1 - stepPhase);
   const wob = 0; // 量化姿态本身产生顿挫
   const rods = [
-    { sx: 505, sy: 892, ax: pose.anchors.saddle.x - 4, ay: pose.anchors.saddle.y - 10, w: 5.4 },
-    { sx: 648, sy: 892, ax: h.center.x - 8, ay: h.center.y + 18, w: 4.7 },
-    { sx: 760, sy: 892, ax: b.gripNear.x + 2, ay: b.gripNear.y + 2, w: 4.5 },
-    { sx: 454, sy: 892, ax: b.pedalNear.x, ay: b.pedalNear.y, w: 4.2 },
-    { sx: 548, sy: 892, ax: b.pedalFar.x, ay: b.pedalFar.y, w: 3.4 },
+    { sx: 505 + ox, sy: 892, ax: pose.anchors.saddle.x - 4, ay: pose.anchors.saddle.y - 10, w: 5.4 },
+    { sx: 648 + ox, sy: 892, ax: h.center.x - 8, ay: h.center.y + 18, w: 4.7 },
+    { sx: 760 + ox, sy: 892, ax: b.gripNear.x + 2, ay: b.gripNear.y + 2, w: 4.5 },
+    { sx: 454 + ox, sy: 892, ax: b.pedalNear.x, ay: b.pedalNear.y, w: 4.2 },
+    { sx: 548 + ox, sy: 892, ax: b.pedalFar.x, ay: b.pedalFar.y, w: 3.4 },
   ];
   // 敲击光环（在每个关节后）——bar2 高光
   if (kAlpha > 0.01) {
     for (const rr of rods.slice(0, 4)) {
       knockRing(ctx, rr.ax, rr.ay, 9 + stepPhase * 20, kAlpha * 0.85);
     }
-    for (const sx of [505, 648, 760, 454]) knockRing(ctx, sx, 892, 9 + stepPhase * 14, kAlpha * 0.6);
+    for (const sx of [505, 648, 760, 454]) knockRing(ctx, sx + ox, 892, 9 + stepPhase * 14, kAlpha * 0.6);
   }
   for (const rr of rods) {
     drawRod(ctx, rr.sx, rr.sy, rr.ax, rr.ay, { width: rr.w, alpha: 0.97, glow: cue * 0.9 });
@@ -1013,7 +1013,7 @@ function drawWayangRider(ctx, pose, tq, t, local) {
     const idx = Math.floor(t * 10 + 1e-6) % spots.length;
     const [cx0, cy0, rot0] = spots[idx];
     const a = cue * Math.max(0, 1 - stepPhase * 1.15);
-    ctx.save(); ctx.translate(cx0, cy0 + (1 - stepPhase) * 5); ctx.rotate(rot0);
+    ctx.save(); ctx.translate(cx0 + ox, cy0 + (1 - stepPhase) * 5); ctx.rotate(rot0);
     ctx.font = 'italic bold 30px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(34,17,6,' + (a * 0.85).toFixed(3) + ')'; ctx.strokeText('cak!', 0, 0);
     ctx.fillStyle = 'rgba(255,226,160,' + a.toFixed(3) + ')'; ctx.fillText('cak!', 0, 0);
@@ -1080,6 +1080,7 @@ export default {
     const tq = beat.quantizeTime(t, 10);
     const lq = tq - env.seg.start;
     const pose = computePose(tq);
+    const ox = Number.isFinite(env.scrollDx) ? -env.scrollDx : 0; // 皮影操纵杆与插座随鹈鹕居中所需的世界层补偿
     const cloth = getCloth();
     const gun = getGunungan();
     ctx.save();
@@ -1106,15 +1107,16 @@ export default {
     drawFigureOn(ctx, 'prince', 1168, 888, -1, 1.02, -swayA * 0.8);
 
     // 4) 主角：皮影鹈鹕与单车
-    drawWayangRider(ctx, pose, tq, t, local);
+    drawWayangRider(ctx, pose, tq, t, local, ox);
 
     // 5) 幕底木台（路面）+ 操纵杆插座
     const beam = getBeam();
     ctx.drawImage(beam, LEFT, 868, WIDTH, 132);
     for (const sx of [505, 648, 760, 454, 548]) {
-      fillEllipse(ctx, sx, 892, 9, 6.5, 0, '#1a0b04');
-      ctx.save(); ctx.strokeStyle = 'rgba(255,220,150,0.9)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(sx, 892, 9.4, 6.8, 0, 0, TAU); ctx.stroke(); ctx.restore();
-      fillEllipse(ctx, sx, 892, 4.2, 3, 0, '#5d3411');
+      const hx = sx + ox;
+      fillEllipse(ctx, hx, 892, 9, 6.5, 0, '#1a0b04');
+      ctx.save(); ctx.strokeStyle = 'rgba(255,220,150,0.9)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(hx, 892, 9.4, 6.8, 0, 0, TAU); ctx.stroke(); ctx.restore();
+      fillEllipse(ctx, hx, 892, 4.2, 3, 0, '#5d3411');
     }
 
     // 6) 顶部雕花木梁与扇贝垂幔

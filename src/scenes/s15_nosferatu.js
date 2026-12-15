@@ -1,7 +1,9 @@
 /**
  * 15 《诺斯费拉图》— 1922 德国表现主义默片。
  * 全片 89–95s。本版块不直接画鹈鹕本体，只在楼梯墙壁上投下巨大且拉长的骑行剪影；
- * 影子缓缓向上爬行，local 2.0（91.0s）浮现默片字幕卡；local 4.3 前回到标准位置，95.0s 交由主调度“通电”。
+ * local 2.0（91.0s）浮现默片字幕卡；local 2.7–4.95 镜头跟随鹈鹕世界 x 沿台阶抬升
+ * （墙/窗/楼梯/前景等世界层整体做镜头平移，影子始终钉在屏幕 (500,842)），
+ * 让每级台阶依次从轮下流过并在 local 5.0 前收回标准构图，95.0s 交由主调度“通电”。
  */
 import * as kit from '../kit/index.js';
 import {
@@ -13,6 +15,49 @@ const LEFT = -3500 / 9;
 const RIGHT = 12500 / 9;
 const BG_W = 1778, BG_H = 1000;
 const INK = '#070909';
+
+// —— 登阶镜头 ——
+// 墙/窗/楼梯/前景共用的世界层画布向四周出血：上摇时露出顶部墙面，镜头下探时露出底部石阶，
+// 横向跟拍（camX<0）时右侧多留 300 的墙面与前景。原始 [-389,1389]×[0,1000] 内的画法不变。
+const PAD_RIGHT = 300, PAD_TOP = 380, PAD_BOTTOM = 180;
+const BG_CACHE_W = BG_W + PAD_RIGHT, BG_CACHE_H = BG_H + PAD_TOP + PAD_BOTTOM;
+const STEP_X0 = 606, STEP_Y0 = 1000, STEP_RUN = 44, STEP_RISE = 46, STEP_COUNT = 11;
+const CLIMB = { start: 2.70, end: 4.32, recover: 4.95, fade: 0.38, delta: 0.5 };
+
+function smoother(a, b, x) {
+  if (x <= a) return 0; if (x >= b) return 1;
+  const t = (x - a) / (b - a); return t * t * t * (t * (t * 6 - 15) + 10);
+}
+/** 台阶剖面在 hero 世界 x 处的平滑高度：每级踏板中段精确停在该级高度，阶沿处平滑起跳。 */
+function stairSmoothY(u) {
+  let s = 0;
+  for (let k = 0; k < STEP_COUNT; k++) s += smoother(k - CLIMB.delta, k + CLIMB.delta, u);
+  return STEP_Y0 - STEP_RISE * s;
+}
+/**
+ * 登阶镜头：返回世界层要叠加的 (x,y) 平移与当前踩到的台阶进度 u（0=第一级踏面，11=登顶）。
+ * hero 的版块世界坐标 xa = 500 + speed·(local−3)（local=3 时与标准构图重合）。
+ * local 2.7–4.32 之间把「hero 当前世界 x 处的台阶高度」送到锚点 y=842：y = 842 − 台阶高；
+ * 同时 camX 让 hero 在画面里更早走过整段楼梯，留出 local 4.32–4.95 把 camX/camY 平滑收回 0。
+ */
+function stairCamera(local, speed) {
+  const { start, end, recover, fade } = CLIMB;
+  if (local <= start || local >= recover) return { x: 0, y: 0, u: STEP_COUNT };
+  const u0 = (500 + speed * (start - 3) - STEP_X0) / STEP_RUN;
+  const xEnd = (500 + speed * (end - 3)) - (STEP_X0 + STEP_COUNT * STEP_RUN);
+  const yEnd = 842 - stairSmoothY(STEP_COUNT);
+  if (local <= end) {
+    const u = u0 + (STEP_COUNT - u0) * ((local - start) / (end - start));
+    const xa = 500 + speed * (local - 3);
+    return {
+      x: xa - (STEP_X0 + u * STEP_RUN),
+      y: smoother(start, start + fade, local) * (842 - stairSmoothY(u)),
+      u,
+    };
+  }
+  const k = 1 - smoother(end, recover, local);
+  return { x: xEnd * k, y: yEnd * k, u: STEP_COUNT };
+}
 
 function polyFill(g, pts, fill) {
   g.beginPath();
@@ -102,11 +147,38 @@ function drawGothicWindow(g, cx, bottom, w, apex, spring, seed) {
   g.restore();
 }
 
+/** 与 drawWall 主循环同一种石材画法的一行石块（用于出血边的续画）。 */
+function drawStoneRow(g, r, xFrom, xTo, rng, rowH = 58) {
+  const y = r * rowH;
+  const off = (((r % 2) + 2) % 2) * 80 + (((r % 3) + 3) % 3) * 11;
+  let x = xFrom - off;
+  const xs = x;
+  while (x < xTo) {
+    const w = 118 + Math.floor(rng() * 118);
+    const tone = rng();
+    g.fillStyle = tone < 0.3 ? 'rgba(14,22,20,0.26)' : tone < 0.6 ? 'rgba(196,194,170,0.085)' : tone < 0.85 ? 'rgba(10,16,15,0.16)' : 'rgba(224,214,184,0.07)';
+    g.fillRect(x + 2, y + 2, w - 4, rowH - 4);
+    if (rng() < 0.3) {
+      g.fillStyle = 'rgba(12,18,17,0.2)'; g.fillRect(x + 8 + rng() * w * 0.3, y + 8 + rng() * 24, w * (0.2 + rng() * 0.3), 6 + rng() * 12);
+    }
+    g.strokeStyle = 'rgba(7,11,10,0.55)'; g.lineWidth = 3.6;
+    g.beginPath(); g.moveTo(x + (rng() - 0.5) * 4, y + 3); g.lineTo(x + (rng() - 0.5) * 6, y + rowH - 3); g.stroke();
+    x += w;
+  }
+  const xe = x + 24;
+  g.strokeStyle = 'rgba(6,10,10,0.66)'; g.lineWidth = 4.4; g.lineCap = 'round';
+  g.beginPath();
+  for (let xx = xs, k = 0; xx <= xe; xx += 29, k++) { const yy = y + Math.sin(xx * 0.017 + r * 1.7) * 2.4; if (k) g.lineTo(xx, yy); else g.moveTo(xx, yy); }
+  g.stroke();
+  g.strokeStyle = 'rgba(206,202,180,0.1)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(xs, y + 5); g.lineTo(xe, y + 5); g.stroke();
+}
+
 function drawWall(g) {
   // 基础墙色
   const base = g.createLinearGradient(-389, 0, 1389, 1000);
   base.addColorStop(0, '#7e8276'); base.addColorStop(0.38, '#636b62'); base.addColorStop(0.72, '#38423d'); base.addColorStop(1, '#1a2220');
-  g.fillStyle = base; g.fillRect(-400, -10, 1800, 1020);
+  g.fillStyle = base; g.fillRect(LEFT, -PAD_TOP, BG_CACHE_W, BG_CACHE_H);
 
   // 石块与灰缝
   const rng = seededRandom(1922);
@@ -153,11 +225,30 @@ function drawWall(g) {
     g.fillStyle = gr; g.fillRect(x, y0, 8 + rng() * 22, len);
   }
 
+  // 出血边：顶/底续画石行，右侧续画石行（只在登阶镜头平移世界层时进入画面）
+  const exRng = seededRandom(1923);
+  for (let rr = -Math.ceil(PAD_TOP / rowH); rr < 0; rr++) drawStoneRow(g, rr, -410, LEFT + BG_CACHE_W + 24, exRng, rowH);
+  for (let rr = 18; rr * rowH < BG_H + PAD_BOTTOM; rr++) drawStoneRow(g, rr, -410, LEFT + BG_CACHE_W + 24, exRng, rowH);
+  for (let rr = 0; rr < 18; rr++) drawStoneRow(g, rr, 1520, LEFT + BG_CACHE_W + 24, exRng, rowH);
+  // 出血边的裂纹
+  for (let i = 0; i < 10; i++) {
+    let x = LEFT + 30 + exRng() * (BG_W + PAD_RIGHT - 80), y = -PAD_TOP + 24 + exRng() * (PAD_TOP - 48);
+    g.strokeStyle = 'rgba(4,7,7,' + (0.3 + exRng() * 0.3) + ')'; g.lineWidth = 1.2 + exRng() * 1.6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, y);
+    const n = 3 + Math.floor(exRng() * 4);
+    for (let k = 0; k < n; k++) { x += (exRng() - 0.5) * 42 + 8; y += exRng() * 30 - 8; g.lineTo(x, y); }
+    g.stroke();
+  }
+
   // 月光 / 放映光：中央亮池（保证影子可读）
   const lr = g.createRadialGradient(468, 470, 40, 468, 470, 660);
   lr.addColorStop(0, 'rgba(236,228,200,0.82)'); lr.addColorStop(0.34, 'rgba(224,216,188,0.56)');
   lr.addColorStop(0.68, 'rgba(206,201,176,0.22)'); lr.addColorStop(1, 'rgba(190,186,160,0)');
-  g.fillStyle = lr; g.fillRect(-400, -10, 1800, 1020);
+  g.fillStyle = lr; g.fillRect(LEFT, -PAD_TOP, BG_CACHE_W, BG_CACHE_H);
+  // 顶部出血区往上沉入黑暗（上摇时露出的高墙）
+  const topShade = g.createLinearGradient(0, -PAD_TOP, 0, 0);
+  topShade.addColorStop(0, 'rgba(2,5,6,0.88)'); topShade.addColorStop(0.55, 'rgba(2,5,6,0.42)'); topShade.addColorStop(1, 'rgba(2,5,6,0)');
+  g.fillStyle = topShade; g.fillRect(LEFT, -PAD_TOP, BG_CACHE_W, PAD_TOP);
 
   // 锋利锯齿状光楔
   polyFill(g, [[96, 560], [236, 560], [790, 1000], [420, 1000]], 'rgba(238,231,204,0.15)');
@@ -170,7 +261,7 @@ function drawWall(g) {
 }
 
 function drawStairs(g) {
-  const x0 = 606, y0 = 1000, run = 44, rise = 46, steps = 11;
+  const x0 = STEP_X0, y0 = STEP_Y0, run = STEP_RUN, rise = STEP_RISE, steps = STEP_COUNT;
   // 楼梯实体
   let sx = x0, sy = y0;
   g.beginPath(); g.moveTo(x0, y0);
@@ -237,15 +328,15 @@ function drawForeground(g) {
   let fx = -410, fy = 1000;
   const pts = [[fx, fy]];
   const run = 112, rise = 8;
-  for (let i = 0; i < 17; i++) { fy -= rise; pts.push([fx, fy]); fx += run; pts.push([fx, fy]); }
+  for (let i = 0; i < 24; i++) { fy -= rise; pts.push([fx, fy]); fx += run; pts.push([fx, fy]); }
   g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
   for (const p of pts) g.lineTo(p[0], p[1]);
-  g.lineTo(1440, 1010); g.lineTo(-410, 1010); g.closePath();
+  g.lineTo(fx, 1010); g.lineTo(-410, 1010); g.closePath();
   const fg = g.createLinearGradient(0, 860, 0, 1000);
   fg.addColorStop(0, '#232b28'); fg.addColorStop(0.5, '#101615'); fg.addColorStop(1, '#050707');
   g.fillStyle = fg; g.fill();
   // 阶沿高光与立面
-  for (let i = 0; i < 17; i++) {
+  for (let i = 0; i < 24; i++) {
     const xl = -410 + i * run, yt = 1000 - (i + 1) * rise;
     g.fillStyle = 'rgba(196,192,168,0.46)'; g.fillRect(xl, yt, run, 2.4);
     g.fillStyle = 'rgba(6,9,9,0.8)'; g.fillRect(xl, yt, 3, 40);
@@ -261,15 +352,31 @@ function drawForeground(g) {
   }
 }
 
+/** 镜头下探（camY<0）时露出的底部暗石阶，与前景斜坡的 #050707 底部衔接。 */
+function drawFloorBleed(g) {
+  const grd = g.createLinearGradient(0, 1000, 0, 1000 + PAD_BOTTOM + 20);
+  grd.addColorStop(0, '#050707'); grd.addColorStop(0.45, '#070b0b'); grd.addColorStop(1, '#020303');
+  g.fillStyle = grd; g.fillRect(LEFT, 1000, BG_CACHE_W, PAD_BOTTOM + 20);
+  for (let i = 0; i < 7; i++) {
+    const y = 1022 + i * 25;
+    g.fillStyle = 'rgba(4,6,6,0.7)'; g.fillRect(LEFT, y, BG_CACHE_W, 3);
+    g.fillStyle = 'rgba(168,168,148,0.09)'; g.fillRect(LEFT, y + 3, BG_CACHE_W, 2);
+    for (let x = LEFT + (i % 2) * 70; x < LEFT + BG_CACHE_W; x += 150) {
+      g.fillStyle = 'rgba(4,6,6,0.5)'; g.fillRect(x + (i % 3) * 19, y + 5, 2.4, 22);
+    }
+  }
+}
+
 function getBg() {
-  return kit.getCached('scenes-e/s15/nosferatu-bg/v5', BG_W, BG_H, (g) => {
-    g.save(); g.translate(-LEFT, 0);
+  return kit.getCached('scenes-e/s15/nosferatu-bg/v6', BG_CACHE_W, BG_CACHE_H, (g) => {
+    g.save(); g.translate(-LEFT, PAD_TOP);
     drawWall(g);
     // 左大尖拱窗 + 右侧出血区尖拱窗
     drawGothicWindow(g, 160, 602, 178, 204, 386, 1);
     drawGothicWindow(g, 1190, 500, 142, 108, 280, 2);
     drawStairs(g);
     drawForeground(g);
+    drawFloorBleed(g);
     g.restore();
   });
 }
@@ -305,11 +412,12 @@ function getVignette() {
 
 /* ============================================================ 主体：墙上的巨大骑行影子 */
 function drawRiderShadow(ctx, pose, local, t) {
-  // 过框契约：入口窗 local ∈ [-0.45, +0.45] 与结尾 local ≥ 4.35 一律按共享 computePose(t)
+  // 过框契约：入口窗 local ∈ [-0.45, +0.45] 与结尾 local ≥ 3.02 一律按共享 computePose(t)
   // 的标准位置/尺度画剪影（锚点 500,842；轮轴 354/748、650/748；身体中心≈472），恒等变换、
   // 不做拉长/斜切/上移，保证 88.55–89.45 的过框左右严丝合缝，也保证 95.0“通电”精确对位。
-  // m=0 为标准姿态；m=1 为拉长变形的巨影。演出只在 local 0.45–4.35 之间展开并完全回收。
-  const m = smoothstep(0.45, 2.35, local) * (1 - smoothstep(3.35, 4.35, local));
+  // m=0 为标准姿态；m=1 为拉长变形的巨影。惊悚变形提前在 local 3.02 前完全回收，
+  // 把 local 3.0–4.95 让给“标准影子＋镜头登阶”，也保证 94.5 起的绿色通电叠加逐线重合。
+  const m = smoothstep(0.45, 1.80, local) * (1 - smoothstep(2.50, 3.02, local));
   const rise = -34 * m;
   const a = lerp(1, 0.82, m);
   const c = lerp(0, -0.17, m);
@@ -542,9 +650,14 @@ export default {
   render(ctx, t, env) {
     const local = env.local;
     const pose = computePose(t);
+    const cam = stairCamera(local, env.W / 6);
     ctx.save();
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(getBg(), LEFT, 0, BG_W, BG_H);
+    // 世界层（墙/窗/楼梯/前景）随登阶镜头整体平移；影子与字幕卡不跟随，始终留在画面标准位置。
+    ctx.save();
+    ctx.translate(cam.x, cam.y);
+    ctx.drawImage(getBg(), LEFT, -PAD_TOP, BG_CACHE_W, BG_CACHE_H);
+    ctx.restore();
     drawRiderShadow(ctx, pose, local, t);
     drawFilmOverlay(ctx, t);
     ctx.restore();

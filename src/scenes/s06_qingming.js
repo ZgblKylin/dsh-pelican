@@ -1,7 +1,11 @@
 /**
  * 6 · 清明上河图（约 1100，张择端 · 绢本设色 · 界画）
- * 汴京瓦肆、酒旗、柳岸与漕船为远景；拱形木构虹桥与市井人物为中景；
- * 工谨界画的木桥板与土路为路面。鹈鹕疾驰过桥顶，路人停步回头指点（bar2，本地 2.0–4.2）。
+ * 卷轴世界（世界宽 1777.78，主角世界 x=500−dx 从 −388.9 扫到 1388.9）：
+ * 汴京瓦肆、酒旗、柳岸与漕船为远景；拱形木构虹桥与市井人物为中景；工谨界画的桥板与石板街为路面。
+ * 桥面以 y=842 为街面基线：x=−137 / 1029 两端与街面齐平且切线归零（local 0/6 过框窗口主角
+ * 仍在标准 (500,842)/1），中段为高度 90 的缓和拱线。每帧按主角世界 x 解出前后轮同时贴住桥面的
+ * 整体抬升 dy 与俯仰角；背景桥、街市、漕船、路人都按放大后的比例重排。标题与对白框钉在镜头前，
+ * 对白尾巴逐帧指向画面里正在回头的路人。
  */
 import * as ink from "../kit/ink.js";
 import {
@@ -27,11 +31,53 @@ const GAMBOGE = "#bf9a4c";
 const GREEN = "#6c8a68";
 const VERM = "#9d4030";
 
-/** 虹桥桥面曲线：中央桥顶 y=842（与共享锚点一致），两端落到 y=950。 */
-function deckY(x) {
-  if (x <= 30 || x >= 970) return 950;
-  const u = (x - 500) / 470;
-  return 842 + 108 * u * u;
+/* ===== 卷轴世界路面：桥面拱线（世界 x ∈ [VIEW_L, VIEW_R]） ===== */
+const ROAD_Y = 842;                 // 平坦街面 / 过框基线
+const BR_X0 = -137;                 // 桥左端（两端留平路，画框扫过主体时 dy=rot=0）
+const BR_X1 = 1029;                 // 桥右端
+const BR_LEN = BR_X1 - BR_X0;       // 1166
+const BR_H = 90;                    // 桥顶相对街面的隆起
+
+function roadY(x) {
+  if (x <= BR_X0 || x >= BR_X1) return ROAD_Y;
+  const s = Math.sin(Math.PI * ((x - BR_X0) / BR_LEN));
+  return ROAD_Y - BR_H * s * s;
+}
+function roadSlope(x) {
+  if (x <= BR_X0 || x >= BR_X1) return 0;
+  return -(BR_H * Math.PI / BR_LEN) * Math.sin(2 * Math.PI * ((x - BR_X0) / BR_LEN));
+}
+
+/**
+ * 双轮贴地解：把整只鹈鹕+车绕两轮轮底中点 A 旋转 rot、竖直平移 dy，
+ * 使前后轮轮底（hub.y + r）分别落在 roadY(x) + pose 自身的地面呼吸（groundY−842）上。
+ * 桥外直接返回 dy=0 / rot=0，保证 local 0/6 与相邻版块的标准 pose 完全一致。
+ */
+function rigContact(pose, heroX) {
+  const wr = pose.wheels.rear, wf = pose.wheels.front;
+  const r = wr.r;
+  const ax = (wr.hub.x + wf.hub.x) / 2;
+  const ay = wr.hub.y + r;                 // 两轮轮底基线（= 842 + bobY）
+  const bob = ay - ROAD_Y;
+  const half = (wf.hub.x - wr.hub.x) / 2;  // 148
+  const base = {
+    ax, ay, bob, r, half, dy: 0, rot: 0,
+    xr: wr.hub.x, yr: wr.hub.y + r, xf: wf.hub.x, yf: wf.hub.y + r,
+  };
+  // 不平移时也要检查：前后轮跨在桥端外时，可能一只轮已上桥、另一只还在街面。
+  const surf = (x) => roadY(x) + bob;
+  let th = 0;
+  for (let i = 0; i < 5; i++) {
+    const c = Math.cos(th), s = Math.sin(th);
+    const xr = ax - half * c + r * s;
+    const xf = ax + half * c + r * s;
+    th = Math.asin(clamp((surf(xf) - surf(xr)) / (2 * half), -0.5, 0.5));
+  }
+  const c = Math.cos(th), s = Math.sin(th);
+  const xr = ax - half * c + r * s;
+  const xf = ax + half * c + r * s;
+  const dy = surf(xr) - ay + half * s - r * (1 - c);
+  return { ax, ay, bob, r, half, dy, rot: th, xr, yr: surf(xr), xf, yf: surf(xf) };
 }
 
 /* ============================== 界画：屋顶、店面、彩楼欢门 ============================== */
@@ -168,16 +214,18 @@ function qHouse(g, o) {
     for (let i = 1; i < 10; i++) { const xx = cx - w * 0.44 + (w * 0.88 * i) / 10; g.beginPath(); g.moveTo(xx, ay + 1); g.lineTo(xx + (i - 5) * 1.2, ay + 19); g.stroke(); }
     if (sign) {
       g.fillStyle = signColor; g.strokeStyle = INK; g.lineWidth = 2.2;
-      g.beginPath(); g.roundRect(cx - 36, baseY - h1 - 12, 72, 26, 3); g.fill(); g.stroke();
-      drawText(g, sign, cx, baseY - h1 + 8, { size: 19, family: "kai", weight: "bold", color: "#35281a", align: "center", letterSpacing: 5 });
+      g.beginPath(); g.roundRect(cx - 46, baseY - h1 - 19, 92, 36, 4); g.fill(); g.stroke();
+      g.strokeStyle = withAlpha(INK, 0.45); g.lineWidth = 1.1; g.beginPath(); g.roundRect(cx - 42, baseY - h1 - 15, 84, 28, 3); g.stroke();
+      drawText(g, sign, cx, baseY - h1 + 1, { size: 26, family: "kai", weight: "bold", color: "#35281a", align: "center", baseline: "middle", letterSpacing: 6 });
     }
   } else {
     qFloor(g, cx, baseY - h, baseY, w, bays, kinds, { seed, cloth });
     qRoof(g, cx, baseY - h - roofH, w * 0.3, baseY - h + 6, w * 0.58, { tile, seed: seed + 2, upturn: 14 });
     if (sign) {
       g.fillStyle = signColor; g.strokeStyle = INK; g.lineWidth = 2.0;
-      g.beginPath(); g.roundRect(cx - 32, baseY - h - 4, 64, 23, 3); g.fill(); g.stroke();
-      drawText(g, sign, cx, baseY - h + 14, { size: 17, family: "kai", weight: "bold", color: "#35281a", align: "center", letterSpacing: 4 });
+      g.beginPath(); g.roundRect(cx - 40, baseY - h - 8, 80, 32, 4); g.fill(); g.stroke();
+      g.strokeStyle = withAlpha(INK, 0.45); g.lineWidth = 1.1; g.beginPath(); g.roundRect(cx - 36, baseY - h - 4, 72, 24, 3); g.stroke();
+      drawText(g, sign, cx, baseY - h + 8, { size: 22, family: "kai", weight: "bold", color: "#35281a", align: "center", baseline: "middle", letterSpacing: 5 });
     }
   }
   g.restore();
@@ -311,213 +359,261 @@ function qBoat(g, x, y, s, o = {}) {
 
 function qWater(g) {
   g.save();
-  const gr = g.createLinearGradient(0, 830, 0, 1000);
+  const gr = g.createLinearGradient(0, 820, 0, 1000);
   gr.addColorStop(0, "rgba(136,172,172,0.78)"); gr.addColorStop(0.5, "rgba(158,188,180,0.7)"); gr.addColorStop(1, "rgba(170,188,166,0.76)");
-  g.fillStyle = gr; g.fillRect(VIEW_L, 830, VIEW_W, 170);
+  g.fillStyle = gr; g.fillRect(VIEW_L, 820, VIEW_W, 190);
   const rng = seededRandom(611);
-  for (let i = 0; i < 80; i++) {
-    const yy = 844 + rng() * 152; const xx = VIEW_L + rng() * VIEW_W; const len = 14 + rng() * 38;
-    g.strokeStyle = withAlpha(rng() < 0.52 ? "#f5eedb" : "#476a6c", 0.2 + rng() * 0.28); g.lineWidth = 1.3 + rng(); g.lineCap = "round";
+  for (let i = 0; i < 150; i++) {
+    const yy = 838 + rng() * 158; const xx = VIEW_L + rng() * VIEW_W; const len = 18 + rng() * 54;
+    g.strokeStyle = withAlpha(rng() < 0.52 ? "#f5eedb" : "#476a6c", 0.2 + rng() * 0.28); g.lineWidth = 1.6 + rng() * 1.2; g.lineCap = "round";
     g.beginPath(); g.moveTo(xx, yy); g.quadraticCurveTo(xx + len * 0.5, yy - 3 - rng() * 2, xx + len, yy); g.stroke();
   }
   g.restore();
 }
 
 function qBridge(g) {
+  const X0 = BR_X0, X1 = BR_X1;
+  const ribY = (x, k) => roadY(x) + 32 + k * 15;
   g.save();
-  // 拱骨：五道贯木拱
-  const ribY = (x, k) => 842 + 104 * Math.pow((x - 500) / 462, 2) + 24 + k * 13;
-  // 拱腹淡木色
+  // 石砌桥台（压住拱脚与水岸交界）
+  for (const side of [0, 1]) {
+    const xa = side ? X1 - 54 : X0, xb = side ? X1 : X0 + 54;
+    g.save();
+    g.beginPath(); g.moveTo(xa, roadY(xa) + 9); g.lineTo(xb, roadY(xb) + 9); g.lineTo(xb, 1000); g.lineTo(xa, 1000); g.closePath();
+    const gr = g.createLinearGradient(0, 848, 0, 1000);
+    gr.addColorStop(0, "rgba(200,180,144,0.98)"); gr.addColorStop(1, "rgba(120,100,74,0.98)");
+    g.fillStyle = gr; g.fill(); g.clip();
+    g.strokeStyle = "rgba(60,48,32,0.42)"; g.lineWidth = 1.6;
+    for (let r = 0; r < 7; r++) {
+      const yy = 864 + r * 21;
+      g.beginPath(); g.moveTo(xa, yy); g.lineTo(xb, yy); g.stroke();
+      for (let xx = xa + ((r % 2) ? 15 : 3); xx < xb; xx += 27) { g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + 21); g.stroke(); }
+    }
+    g.restore();
+    g.strokeStyle = INK; g.lineWidth = 3.4; g.lineJoin = "round";
+    g.beginPath(); g.moveTo(xa, roadY(xa) + 9); g.lineTo(xb, roadY(xb) + 9); g.stroke();
+  }
+  // 拱腹淡木色 + 五道贯木拱
   g.save();
-  g.beginPath(); g.moveTo(46, deckY(46) + 18);
-  for (let x = 46; x <= 954; x += 12) g.lineTo(x, deckY(x) + 18);
-  for (let x = 954; x >= 46; x -= 12) g.lineTo(x, ribY(x, 4));
-  g.closePath(); g.fillStyle = "rgba(150,112,72,0.26)"; g.fill();
+  g.beginPath(); g.moveTo(X0 + 12, roadY(X0 + 12) + 26);
+  for (let x = X0 + 12; x <= X1 - 12; x += 12) g.lineTo(x, roadY(x) + 26);
+  for (let x = X1 - 12; x >= X0 + 12; x -= 12) g.lineTo(x, ribY(x, 4));
+  g.closePath(); g.fillStyle = "rgba(150,112,72,0.30)"; g.fill();
   g.restore();
   for (let k = 4; k >= 0; k--) {
     const pts = [];
-    for (let x = 44; x <= 956; x += 16) pts.push([x, ribY(x, k)]);
-    ink.inkStroke(g, pts, { color: k === 0 ? INK : "#4b3826", width: 6.2 - k * 0.25, alpha: 0.9, seed: 700 + k, wobble: 0.55, taper: false, step: 9, passes: 2 });
-    g.strokeStyle = withAlpha("#d0a46a", 0.42); g.lineWidth = 1.2; g.beginPath();
-    for (let i = 0; i < pts.length; i++) { if (i === 0) g.moveTo(pts[i][0], pts[i][1] - 1.7); else g.lineTo(pts[i][0], pts[i][1] - 1.7); } g.stroke();
+    for (let x = X0 + 14; x <= X1 - 14; x += 16) pts.push([x, ribY(x, k)]);
+    ink.inkStroke(g, pts, { color: k === 0 ? INK : "#4b3826", width: 6.8 - k * 0.28, alpha: 0.9, seed: 700 + k, wobble: 0.55, taper: false, step: 9, passes: 2 });
+    g.strokeStyle = withAlpha("#d0a46a", 0.42); g.lineWidth = 1.4; g.beginPath();
+    for (let i = 0; i < pts.length; i++) { if (i === 0) g.moveTo(pts[i][0], pts[i][1] - 1.9); else g.lineTo(pts[i][0], pts[i][1] - 1.9); } g.stroke();
   }
   // 立木
-  for (let x = 80; x <= 920; x += 42) {
-    ink.inkStroke(g, [[x, deckY(x) + 19], [x, ribY(x, 4)]], { color: "#3b2c1e", width: 2.3, alpha: 0.85, seed: 720 + x, wobble: 0.4, taper: false, step: 5, passes: 1 });
+  for (let x = X0 + 44; x <= X1 - 40; x += 46) {
+    ink.inkStroke(g, [[x, roadY(x) + 30], [x, ribY(x, 4)]], { color: "#3b2c1e", width: 2.8, alpha: 0.85, seed: 720 + x, wobble: 0.4, taper: false, step: 5, passes: 1 });
   }
   // 剪刀撑
-  g.strokeStyle = withAlpha("#3b2c1e", 0.62); g.lineWidth = 1.9;
-  for (let x = 80; x <= 878; x += 84) {
-    g.beginPath(); g.moveTo(x, deckY(x) + 21); g.lineTo(x + 42, ribY(x + 42, 4)); g.moveTo(x + 42, deckY(x + 42) + 21); g.lineTo(x, ribY(x, 4)); g.stroke();
+  g.strokeStyle = withAlpha("#3b2c1e", 0.56); g.lineWidth = 2.3;
+  for (let x = X0 + 44; x <= X1 - 130; x += 92) {
+    g.beginPath(); g.moveTo(x, roadY(x) + 32); g.lineTo(x + 46, ribY(x + 46, 4)); g.moveTo(x + 46, roadY(x + 46) + 32); g.lineTo(x, ribY(x, 4)); g.stroke();
   }
-  // 桥面板
+  // 桥面板（厚 30）：上缘 = 路面 roadY
   g.save();
-  g.beginPath(); g.moveTo(30, deckY(30));
-  for (let x = 30; x <= 970; x += 8) g.lineTo(x, deckY(x));
-  for (let x = 970; x >= 30; x -= 8) g.lineTo(x, deckY(x) + 21);
+  g.beginPath(); g.moveTo(X0, roadY(X0));
+  for (let x = X0; x <= X1; x += 8) g.lineTo(x, roadY(x));
+  for (let x = X1; x >= X0; x -= 8) g.lineTo(x, roadY(x) + 30);
   g.closePath();
-  const dg = g.createLinearGradient(0, 836, 0, 972);
-  dg.addColorStop(0, "rgba(226,203,160,0.98)"); dg.addColorStop(0.5, "rgba(198,171,126,0.98)"); dg.addColorStop(1, "rgba(164,134,92,0.98)");
+  const dg = g.createLinearGradient(0, 740, 0, 880);
+  dg.addColorStop(0, "rgba(234,212,170,0.98)"); dg.addColorStop(0.5, "rgba(206,180,136,0.98)"); dg.addColorStop(1, "rgba(166,136,94,0.98)");
   g.fillStyle = dg; g.fill();
   g.save(); g.clip();
-  // 木板缝（界画尺规）
-  g.strokeStyle = "rgba(70,54,36,0.46)"; g.lineWidth = 1.4;
-  for (let x = 34; x <= 966; x += 13) { g.beginPath(); g.moveTo(x, deckY(x) - 2); g.lineTo(x + 1.5, deckY(x) + 23); g.stroke(); }
-  g.strokeStyle = "rgba(70,54,36,0.32)"; g.lineWidth = 1.1;
-  for (let x = 30; x <= 970; x += 8) { g.beginPath(); g.moveTo(x, deckY(x) + 10.5); g.lineTo(x + 8, deckY(x + 8) + 10.5); g.stroke(); }
+  // 木板缝（界画尺规线，沿桥面法向下切）
+  g.strokeStyle = "rgba(70,54,36,0.42)"; g.lineWidth = 1.6;
+  for (let x = X0 + 6; x <= X1 - 4; x += 17) { const k = roadSlope(x); g.beginPath(); g.moveTo(x + k * 2, roadY(x) - 2); g.lineTo(x - k * 28, roadY(x) + 31); g.stroke(); }
+  g.strokeStyle = "rgba(70,54,36,0.30)"; g.lineWidth = 1.2;
+  for (let x = X0; x <= X1; x += 8) { g.beginPath(); g.moveTo(x, roadY(x) + 15); g.lineTo(x + 8, roadY(x + 8) + 15); g.stroke(); }
+  // 中段压暗，给轮子压出一条路感
+  const rg = g.createLinearGradient(0, 740, 0, 880);
+  rg.addColorStop(0, "rgba(92,68,42,0)"); rg.addColorStop(0.7, "rgba(92,68,42,0.12)"); rg.addColorStop(1, "rgba(92,68,42,0.05)");
+  g.fillStyle = rg; g.fillRect(X0, 730, X1 - X0, 160);
   g.restore();
   // 桥面上下缘墨线
-  ink.inkStroke(g, (() => { const p = []; for (let x = 30; x <= 970; x += 12) p.push([x, deckY(x)]); return p; })(), { color: INK, width: 3.8, alpha: 0.92, seed: 731, wobble: 0.5, taper: false, step: 8, passes: 2 });
-  ink.inkStroke(g, (() => { const p = []; for (let x = 30; x <= 970; x += 12) p.push([x, deckY(x) + 21]); return p; })(), { color: INK, width: 3.2, alpha: 0.86, seed: 732, wobble: 0.5, taper: false, step: 8, passes: 2 });
+  const topLine = [], botLine = [];
+  for (let x = X0; x <= X1; x += 10) { topLine.push([x, roadY(x)]); botLine.push([x, roadY(x) + 30]); }
+  ink.inkStroke(g, topLine, { color: INK, width: 4.8, alpha: 0.95, seed: 731, wobble: 0.45, taper: false, step: 8, passes: 2 });
+  ink.inkStroke(g, botLine, { color: INK, width: 3.8, alpha: 0.9, seed: 732, wobble: 0.45, taper: false, step: 8, passes: 2 });
   g.restore();
-  // 远侧栏杆：望柱、栏板、斜撑
+  // 远侧栏杆：望柱高 92、上下横栏、栏板竖栱与斜撑
   g.save();
-  g.strokeStyle = withAlpha(INK, 0.7); g.lineWidth = 1.2;
-  for (let i = 0; i < 22; i++) {
-    const xa = 48 + i * 42, xb = xa + 42;
-    g.beginPath(); g.moveTo(xa, deckY(xa) - 8); g.lineTo(xb, deckY(xb) - 26); g.moveTo(xa, deckY(xa) - 26); g.lineTo(xb, deckY(xb) - 8); g.stroke();
+  const RH = 92;
+  g.strokeStyle = withAlpha(INK, 0.58); g.lineWidth = 1.5;
+  for (let x = X0 + 22; x <= X1 - 20; x += 13) { g.beginPath(); g.moveTo(x, roadY(x) - 5); g.lineTo(x, roadY(x) - 42); g.stroke(); }
+  g.strokeStyle = withAlpha(INK, 0.4); g.lineWidth = 1.4;
+  for (let i = 0; i < 18; i++) {
+    const xa = X0 + 28 + i * 64, xb = Math.min(X1 - 20, xa + 56);
+    g.beginPath(); g.moveTo(xa, roadY(xa) - 8); g.lineTo(xb, roadY(xb) - 44); g.moveTo(xa, roadY(xa) - 44); g.lineTo(xb, roadY(xb) - 8); g.stroke();
   }
-  for (let x = 40; x <= 960; x += 42) {
-    g.strokeStyle = INK; g.lineWidth = 3.2; g.beginPath(); g.moveTo(x, deckY(x)); g.lineTo(x, deckY(x) - 32); g.stroke();
-    g.fillStyle = "#c9b48b"; g.strokeStyle = INK; g.lineWidth = 1.8; g.beginPath(); g.ellipse(x, deckY(x) - 35, 4.2, 5.2, 0, 0, TAU); g.fill(); g.stroke();
+  for (const oy of [-82, -48]) {
+    const rail = []; for (let x = X0 + 10; x <= X1 - 10; x += 12) rail.push([x, roadY(x) + oy]);
+    ink.inkStroke(g, rail, { color: INK, width: oy === -82 ? 4.6 : 3.0, alpha: oy === -82 ? 0.92 : 0.8, seed: 740 + oy, wobble: 0.4, taper: false, step: 8, passes: 2 });
+    if (oy === -82) {
+      g.strokeStyle = "rgba(214,176,120,0.6)"; g.lineWidth = 1.6; g.beginPath();
+      rail.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y - 2.4); else g.lineTo(x, y - 2.4); }); g.stroke();
+    }
   }
-  for (const oy of [-30, -17]) {
-    const rail = []; for (let x = 36; x <= 964; x += 12) rail.push([x, deckY(x) + oy]);
-    ink.inkStroke(g, rail, { color: INK, width: oy === -30 ? 3.2 : 2.0, alpha: oy === -30 ? 0.88 : 0.72, seed: 740 + oy, wobble: 0.4, taper: false, step: 8, passes: 2 });
+  for (let x = X0 + 22; x <= X1 - 18; x += 64) {
+    const y = roadY(x);
+    ink.inkStroke(g, [[x, y + 2], [x, y - RH]], { color: INK, width: 4.8, alpha: 0.92, seed: 760 + Math.round(x), wobble: 0.35, taper: false, step: 6, passes: 2 });
+    g.fillStyle = "#cdb78e"; g.strokeStyle = INK; g.lineWidth = 2.4;
+    g.beginPath(); g.ellipse(x, y - RH - 5, 7.5, 9.2, 0, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = "rgba(214,176,120,0.7)"; g.beginPath(); g.ellipse(x - 2, y - RH - 8, 2.4, 3.4, 0, 0, TAU); g.fill();
   }
   g.restore();
-  // 桥头望柱与大灯
-  for (const x of [22, 978]) {
-    const y = 950;
+  // 桥头望柱与挂灯
+  for (const x of [X0 + 8, X1 - 8]) {
+    const y = roadY(x);
     g.save();
-    g.fillStyle = "#c1ad86"; g.strokeStyle = INK; g.lineWidth = 2.6;
-    g.beginPath(); g.roundRect(x - 8, y - 84, 16, 118, 3); g.fill(); g.stroke();
-    g.beginPath(); g.ellipse(x, y - 90, 10, 9, 0, 0, TAU); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(x, y - 99); g.lineTo(x, y - 112); g.stroke(); g.fillStyle = "#b4573e"; g.beginPath(); g.ellipse(x, y - 116, 5, 7, 0, 0, TAU); g.fill(); g.stroke();
-    // 挑杆与灯笼
+    g.fillStyle = "#c1ad86"; g.strokeStyle = INK; g.lineWidth = 3.2;
+    g.beginPath(); g.roundRect(x - 11, y - 148, 22, 164, 4); g.fill(); g.stroke();
+    g.fillStyle = "#d0bc95"; g.beginPath(); g.roundRect(x - 14, y - 162, 28, 18, 4); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(x, y - 172, 13, 11, 0, 0, TAU); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(x, y - 183); g.lineTo(x, y - 200); g.stroke();
     const dir = x < 500 ? 1 : -1;
-    g.strokeStyle = INK; g.lineWidth = 2.6; g.beginPath(); g.moveTo(x, y - 72); g.lineTo(x + dir * 30, y - 82); g.stroke();
-    g.strokeStyle = withAlpha(INK, 0.8); g.lineWidth = 1.4; g.beginPath(); g.moveTo(x + dir * 28, y - 82); g.lineTo(x + dir * 28, y - 62); g.stroke();
-    g.fillStyle = "#b84d36"; g.beginPath(); g.ellipse(x + dir * 28, y - 48, 10.5, 14, 0, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 2.0; g.stroke();
-    g.strokeStyle = withAlpha("#f3e0b0", 0.6); g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + dir * 28 - 5, y - 57); g.lineTo(x + dir * 28 - 5, y - 39); g.moveTo(x + dir * 28 + 5, y - 57); g.lineTo(x + dir * 28 + 5, y - 39); g.stroke();
-    g.strokeStyle = "#9d4030"; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x + dir * 28, y - 34); g.lineTo(x + dir * 28, y - 22); g.stroke();
+    g.strokeStyle = INK; g.lineWidth = 3.2; g.beginPath(); g.moveTo(x, y - 142); g.lineTo(x + dir * 44, y - 156); g.stroke();
+    g.strokeStyle = withAlpha(INK, 0.8); g.lineWidth = 1.8; g.beginPath(); g.moveTo(x + dir * 42, y - 154); g.lineTo(x + dir * 42, y - 124); g.stroke();
+    g.fillStyle = "#b84d36"; g.beginPath(); g.ellipse(x + dir * 42, y - 100, 16, 22, 0, 0, TAU); g.fill();
+    g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke();
+    g.strokeStyle = withAlpha("#f3e0b0", 0.6); g.lineWidth = 1.8; g.beginPath();
+    g.moveTo(x + dir * 42 - 7, y - 114); g.lineTo(x + dir * 42 - 7, y - 86); g.moveTo(x + dir * 42 + 7, y - 114); g.lineTo(x + dir * 42 + 7, y - 86); g.stroke();
+    g.strokeStyle = "#9d4030"; g.lineWidth = 3.0;
+    for (const sx of [-8, 0, 8]) { g.beginPath(); g.moveTo(x + dir * 42 + sx, y - 78); g.lineTo(x + dir * 42 + sx * 1.4, y - 58); g.stroke(); }
     g.restore();
   }
   g.restore();
 }
 
-function qBanks(g) {
-  g.save();
+function qBankStreet(g) {
   for (const side of [0, 1]) {
-    const x0 = side ? 970 : VIEW_L, x1 = side ? VIEW_R : 30;
-    const gr = g.createLinearGradient(0, 950, 0, 1006);
-    gr.addColorStop(0, "rgba(208,186,144,0.97)"); gr.addColorStop(1, "rgba(152,126,88,0.97)");
-    g.fillStyle = gr; g.fillRect(x0, 950, x1 - x0, 58);
-    ink.inkStroke(g, [[x0, 950], [(x0 + x1) / 2, 951.5], [x1, 950]], { color: INK, width: 3.4, alpha: 0.82, seed: 800 + side, wobble: 0.8, taper: false, step: 8, passes: 2 });
-    g.strokeStyle = "rgba(60,48,32,0.34)"; g.lineWidth = 1.5;
-    for (let x = x0 + 12; x < x1; x += 46) { g.beginPath(); g.moveTo(x, 952); g.lineTo(x - 4, 1008); g.stroke(); }
-    g.strokeStyle = "rgba(60,48,32,0.22)"; g.lineWidth = 1.1;
-    for (let j = 0; j < 2; j++) { g.beginPath(); g.moveTo(x0, 968 + j * 16); g.lineTo(x1, 967 + j * 16); g.stroke(); }
+    const xa = side ? BR_X1 : VIEW_L, xb = side ? VIEW_R : BR_X0;
+    const w = xb - xa;
+    g.save();
+    // 街面：顶缘 y=842 与轮底基线一致
+    const gr = g.createLinearGradient(0, 842, 0, 1000);
+    gr.addColorStop(0, "rgba(214,192,150,0.98)"); gr.addColorStop(0.35, "rgba(196,172,130,0.98)"); gr.addColorStop(1, "rgba(142,118,84,0.98)");
+    g.fillStyle = gr; g.fillRect(xa, 842, w, 158);
+    // 石板路：横缝 + 错缝竖线，向画面下方略微展开
+    g.strokeStyle = "rgba(66,52,34,0.36)"; g.lineWidth = 1.6;
+    const rows = [842, 860, 884, 916, 958, 1006];
+    for (let r = 0; r < rows.length; r++) { g.beginPath(); g.moveTo(xa, rows[r]); g.lineTo(xb, rows[r]); g.stroke(); }
+    g.strokeStyle = "rgba(66,52,34,0.26)"; g.lineWidth = 1.3;
+    for (let r = 0; r < rows.length - 1; r++) {
+      const step = 46 + r * 16, y0 = rows[r], y1 = rows[r + 1];
+      for (let x = xa + ((r % 2) ? step * 0.5 : 8); x < xb; x += step) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x - (x - 500) * 0.004, y1); g.stroke(); }
+    }
+    // 路缘石
+    ink.inkStroke(g, [[xa, 842], [(xa + xb) / 2, 842.6], [xb, 842]], { color: INK, width: 4.2, alpha: 0.86, seed: 800 + side, wobble: 0.6, taper: false, step: 8, passes: 2 });
+    g.strokeStyle = withAlpha("#f4e8cc", 0.5); g.lineWidth = 1.6; g.beginPath(); g.moveTo(xa, 845.4); g.lineTo(xb, 845.4); g.stroke();
+    g.restore();
   }
-  g.restore();
 }
 
 function qFarRoof(g, cx, topY, hw, hh, alpha) {
+  const bodyH = hh * 0.82;
   g.save(); g.globalAlpha *= alpha;
-  g.fillStyle = "rgba(214,196,158,0.62)"; g.fillRect(cx - hw * 0.72, topY + 6, hw * 1.44, 46);
-  g.strokeStyle = withAlpha(INK_SOFT, 0.5); g.lineWidth = 1.4; g.strokeRect(cx - hw * 0.72, topY + 6, hw * 1.44, 46);
-  g.strokeStyle = withAlpha(INK_SOFT, 0.3); g.lineWidth = 1;
-  for (let i = 0; i < 4; i++) { const xx = cx - hw * 0.5 + i * hw * 0.3; g.strokeRect(xx, topY + 16, hw * 0.2, 16); }
+  g.fillStyle = "rgba(214,196,158,0.62)"; g.fillRect(cx - hw * 0.72, topY + 6, hw * 1.44, bodyH);
+  g.strokeStyle = withAlpha(INK_SOFT, 0.5); g.lineWidth = 1.8; g.strokeRect(cx - hw * 0.72, topY + 6, hw * 1.44, bodyH);
+  g.strokeStyle = withAlpha(INK_SOFT, 0.28); g.lineWidth = 1.1;
+  for (let i = 0; i < 4; i++) { const xx = cx - hw * 0.5 + i * hw * 0.3; g.strokeRect(xx, topY + 18, hw * 0.2, bodyH * 0.38); }
   g.beginPath(); g.moveTo(cx - hw * 0.30, topY); g.quadraticCurveTo(cx - hw * 0.68, topY + hh * 0.3, cx - hw, topY + hh * 0.55);
   g.lineTo(cx + hw, topY + hh * 0.55); g.quadraticCurveTo(cx + hw * 0.68, topY + hh * 0.3, cx + hw * 0.30, topY); g.closePath();
-  g.fillStyle = "rgba(100,120,124,0.55)"; g.fill(); g.strokeStyle = withAlpha(INK, 0.62); g.lineWidth = 1.9; g.stroke();
-  g.strokeStyle = withAlpha(INK, 0.28); g.lineWidth = 0.9;
+  g.fillStyle = "rgba(100,120,124,0.58)"; g.fill(); g.strokeStyle = withAlpha(INK, 0.62); g.lineWidth = 2.2; g.stroke();
+  g.strokeStyle = withAlpha(INK, 0.28); g.lineWidth = 1.0;
   for (let i = 0; i <= 10; i++) { const u = i / 10 * 2 - 1; g.beginPath(); g.moveTo(cx + u * hw * 0.28, topY + 1); g.lineTo(cx + u * hw * 0.96, topY + hh * 0.52); g.stroke(); }
   g.restore();
 }
 
 function qFarCity(g) {
   g.save();
-  // 天际淡树（烟柳）
+  // 天际淡树（烟柳长堤）
   const rng = seededRandom(621);
-  for (let i = 0; i < 28; i++) {
-    const bx = -370 + i * 64 + rng() * 20, by = 520 + rng() * 22, r = 16 + rng() * 14;
-    g.fillStyle = withAlpha(rng() < 0.5 ? "#5e7b5c" : "#738a6a", 0.25 + rng() * 0.16);
-    g.beginPath(); g.ellipse(bx, by - r * 0.3, r, r * 0.72, 0, 0, TAU); g.fill();
-    g.strokeStyle = withAlpha(INK_SOFT, 0.35); g.lineWidth = 1.6; g.beginPath(); g.moveTo(bx, by + 26); g.lineTo(bx, by); g.stroke();
+  for (let i = 0; i < 42; i++) {
+    const bx = VIEW_L + 20 + i * 43 + rng() * 18, by = 506 + rng() * 30, r = 22 + rng() * 18;
+    g.fillStyle = withAlpha(rng() < 0.5 ? "#5e7b5c" : "#738a6a", 0.22 + rng() * 0.16);
+    g.beginPath(); g.ellipse(bx, by - r * 0.3, r, r * 0.7, 0, 0, TAU); g.fill();
+    g.strokeStyle = withAlpha(INK_SOFT, 0.32); g.lineWidth = 2.2; g.beginPath(); g.moveTo(bx, by + 54); g.lineTo(bx, by); g.stroke();
   }
-  // 远排屋顶
-  const roofs = [[-330, 512, 74, 56], [-210, 496, 62, 48], [-88, 516, 80, 56], [90, 492, 78, 58], [236, 514, 70, 52], [372, 502, 84, 58], [520, 494, 74, 54], [660, 508, 84, 56], [798, 498, 70, 52], [932, 494, 78, 56]];
-  for (let i = 0; i < roofs.length; i++) { const [cx, ty, hw, hh] = roofs[i]; qFarRoof(g, cx, ty, hw, hh, 0.86); }
+  // 远排屋顶（放大到与主角同一世界比例）
+  const roofs = [[-330, 452, 132, 80], [-152, 476, 110, 70], [22, 446, 128, 80], [206, 466, 112, 72], [388, 448, 124, 78], [566, 470, 116, 72], [742, 450, 128, 80], [922, 468, 116, 74], [1094, 452, 122, 78], [1272, 470, 110, 74]];
+  for (const [cx, ty, hw, hh] of roofs) qFarRoof(g, cx, ty, hw, hh, 0.88);
   // 城楼与城墙（右侧远景）
-  g.save(); g.globalAlpha *= 0.72;
-  g.fillStyle = "rgba(196,176,136,0.9)"; g.fillRect(1104, 356, 290, 120);
-  g.strokeStyle = withAlpha(INK, 0.6); g.lineWidth = 2.2; g.strokeRect(1104, 356, 290, 120);
-  for (let i = 0; i < 14; i++) { g.fillStyle = "rgba(196,176,136,0.95)"; g.strokeStyle = withAlpha(INK, 0.55); g.lineWidth = 1.6; g.beginPath(); g.rect(1108 + i * 21, 344, 12, 12); g.fill(); g.stroke(); }
-  g.fillStyle = "rgba(70,54,36,0.8)"; g.beginPath(); g.moveTo(1200, 476); g.lineTo(1200, 420); g.quadraticCurveTo(1228, 386, 1256, 420); g.lineTo(1256, 476); g.closePath(); g.fill();
-  g.fillStyle = "rgba(214,196,158,0.86)"; g.fillRect(1184, 322, 108, 38); g.strokeStyle = withAlpha(INK, 0.6); g.lineWidth = 1.8; g.strokeRect(1184, 322, 108, 38);
+  g.save(); g.globalAlpha *= 0.8;
+  g.fillStyle = "rgba(196,176,136,0.92)"; g.fillRect(1120, 392, 292, 118);
+  g.strokeStyle = withAlpha(INK, 0.6); g.lineWidth = 2.4; g.strokeRect(1120, 392, 292, 118);
+  for (let i = 0; i < 13; i++) { g.fillStyle = "rgba(196,176,136,0.95)"; g.strokeStyle = withAlpha(INK, 0.55); g.lineWidth = 1.8; g.beginPath(); g.rect(1124 + i * 22, 378, 13, 14); g.fill(); g.stroke(); }
+  g.fillStyle = "rgba(70,54,36,0.82)"; g.beginPath(); g.moveTo(1222, 510); g.lineTo(1222, 448); g.quadraticCurveTo(1252, 410, 1282, 448); g.lineTo(1282, 510); g.closePath(); g.fill();
+  g.fillStyle = "rgba(214,196,158,0.88)"; g.fillRect(1204, 348, 112, 42); g.strokeStyle = withAlpha(INK, 0.6); g.lineWidth = 2.0; g.strokeRect(1204, 348, 112, 42);
   g.restore();
-  g.save(); g.globalAlpha *= 0.74; qRoof(g, 1238, 264, 46, 324, 96, { tile: "#6b8084", seed: 77, upturn: 14 }); g.restore();
+  g.save(); g.globalAlpha *= 0.78; qRoof(g, 1260, 282, 52, 350, 112, { tile: "#6b8084", seed: 77, upturn: 16 }); g.restore();
   g.restore();
 }
 
 function drawQmBg(g) {
   ink.xuanPaper(g, VIEW_L, 0, VIEW_W, 1000, { tone: "#eadcb7", shade: "#d6c193", fiber: "#9b865f", seed: 606, grain: 0.55, silk: true, vignette: 0.26, mottle: 0.55 });
-  ink.inkBlob(g, 260, 200, 420, 170, { color: "#c6ae7c", alpha: 0.12, seed: 61, layers: 2, soft: 0.96 });
-  ink.inkBlob(g, 1080, 190, 380, 170, { color: "#c0a878", alpha: 0.10, seed: 62, layers: 2, soft: 0.96 });
-  ink.inkBlob(g, 540, 960, 500, 80, { color: "#a39070", alpha: 0.10, seed: 63, layers: 2, soft: 0.96 });
-  // 绢本经线（细密）
+  ink.inkBlob(g, 250, 190, 430, 170, { color: "#c6ae7c", alpha: 0.12, seed: 61, layers: 2, soft: 0.96 });
+  ink.inkBlob(g, 1090, 180, 390, 170, { color: "#c0a878", alpha: 0.10, seed: 62, layers: 2, soft: 0.96 });
+  ink.inkBlob(g, 540, 960, 520, 90, { color: "#a39070", alpha: 0.10, seed: 63, layers: 2, soft: 0.96 });
+  // 绢本经线
   g.save(); g.strokeStyle = "rgba(110,86,52,0.05)"; g.lineWidth = 1;
   for (let x = VIEW_L; x < VIEW_R; x += 22) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, 1000); g.stroke(); }
   g.restore();
-  // 淡云与暖霞
-  ink.inkBlob(g, 830, 120, 210, 40, { color: "#f8f0da", alpha: 0.5, seed: 64, layers: 2, soft: 0.95 });
-  ink.inkBlob(g, 420, 96, 170, 30, { color: "#f8f0da", alpha: 0.45, seed: 65, layers: 2, soft: 0.95 });
-  // 淡日与归雁（留白处的生气）
+  // 淡云暖霞
+  ink.inkBlob(g, 856, 118, 260, 46, { color: "#f8f0da", alpha: 0.5, seed: 64, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, 370, 92, 210, 34, { color: "#f8f0da", alpha: 0.45, seed: 65, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, 1196, 158, 170, 30, { color: "#f8f0da", alpha: 0.4, seed: 66, layers: 2, soft: 0.95 });
+  // 淡日与归雁
   g.save();
-  g.beginPath(); g.arc(884, 152, 42, 0, TAU); g.fillStyle = "rgba(250,238,206,0.65)"; g.fill();
-  g.strokeStyle = withAlpha(INK_SOFT, 0.3); g.lineWidth = 2.0; g.stroke();
-  g.beginPath(); g.arc(884, 152, 51, 0, TAU); g.strokeStyle = withAlpha(INK_SOFT, 0.14); g.lineWidth = 1.1; g.stroke();
+  g.beginPath(); g.arc(1014, 152, 48, 0, TAU); g.fillStyle = "rgba(250,238,206,0.68)"; g.fill();
+  g.strokeStyle = withAlpha(INK_SOFT, 0.3); g.lineWidth = 2.2; g.stroke();
+  g.beginPath(); g.arc(1014, 152, 58, 0, TAU); g.strokeStyle = withAlpha(INK_SOFT, 0.14); g.lineWidth = 1.2; g.stroke();
   g.restore();
-  const birds = [[706, 150, 1.0], [668, 166, 0.8], [742, 172, 0.82], [630, 184, 0.66], [774, 190, 0.68], [592, 200, 0.52], [804, 204, 0.54], [470, 150, 0.62], [440, 164, 0.5], [500, 166, 0.5], [1000, 210, 0.55], [972, 224, 0.46], [1028, 224, 0.46]];
+  const birds = [[800, 152, 1.1], [758, 170, 0.86], [840, 178, 0.86], [716, 188, 0.7], [878, 196, 0.72], [684, 206, 0.56], [910, 212, 0.56], [596, 164, 0.68], [562, 180, 0.54], [626, 182, 0.54], [1120, 222, 0.6], [1086, 238, 0.5], [1150, 238, 0.5]];
   for (const [bx, by, bs] of birds) {
     g.strokeStyle = withAlpha(INK_SOFT, 0.44); g.lineWidth = 2.3 * bs; g.lineCap = "round";
     g.beginPath(); g.moveTo(bx - 14 * bs, by - 4 * bs); g.quadraticCurveTo(bx - 6 * bs, by - 8 * bs, bx, by); g.quadraticCurveTo(bx + 6 * bs, by - 8 * bs, bx + 14 * bs, by - 4 * bs); g.stroke();
   }
   qFarCity(g);
-  // 河水与漕船
   qWater(g);
-  qBoat(g, 792, 958, 1.02, { crew: 4, flag: "#b4563f" });
-  qBoat(g, 182, 980, 0.56, { crew: 2, flag: "#587f84" });
-  qBoat(g, 516, 992, 0.36, { crew: 1, mast: false });
-  qBoat(g, -196, 972, 0.68, { crew: 2, flag: "#bf9a4c" });
-  // 两岸酒楼（左：正店；右：脚店与茶坊）
-  qHouse(g, { cx: -196, baseY: 950, w: 336, h: 250, roofH: 64, twoStory: true, bays: 5, kinds: ["lattice", "open", "lattice", "open", "lattice"], sign: "正店", cloth: RUST_L, seed: 41 });
-  qHouse(g, { cx: -356, baseY: 950, w: 112, h: 126, roofH: 44, bays: 3, kinds: ["open", "lattice", "open"], sign: "香铺", cloth: INDIGO_L, seed: 47 });
-  qCaiLou(g, -92, 950, 132, 182, 51);
-  qHouse(g, { cx: 1196, baseY: 950, w: 360, h: 252, roofH: 66, twoStory: true, bays: 5, kinds: ["lattice", "open", "lattice", "open", "lattice"], sign: "脚店", cloth: "#8fa69a", seed: 43 });
-  qHouse(g, { cx: 1030, baseY: 950, w: 108, h: 124, roofH: 44, bays: 3, kinds: ["open", "lattice", "open"], sign: "茶坊", cloth: GAMBOGE, seed: 49 });
-  qCaiLou(g, 1284, 950, 142, 190, 53);
+  // 漕船（放大后的远景船队，桅杆探出桥面）
+  qBoat(g, 786, 974, 1.5, { crew: 4, flag: "#b4563f" });
+  qBoat(g, 236, 979, 0.98, { crew: 3, flag: "#587f84" });
+  qBoat(g, 468, 993, 0.66, { crew: 1, mast: false });
+  qBoat(g, -26, 982, 0.9, { crew: 2, flag: "#bf9a4c" });
+  qBoat(g, 978, 988, 0.6, { crew: 2, mast: false });
+  // 两岸酒楼（左：正店；右：脚店与茶坊）——按放大后的世界比例重排
+  qHouse(g, { cx: -258, baseY: 856, w: 250, h: 352, roofH: 86, twoStory: true, bays: 4, kinds: ["lattice", "open", "lattice", "open"], sign: "正店", cloth: RUST_L, seed: 41 });
+  qHouse(g, { cx: 1224, baseY: 858, w: 300, h: 360, roofH: 90, twoStory: true, bays: 5, kinds: ["lattice", "open", "lattice", "open", "lattice"], sign: "脚店", cloth: "#8fa69a", seed: 43 });
+  qHouse(g, { cx: 1064, baseY: 858, w: 88, h: 152, roofH: 46, bays: 2, kinds: ["open", "lattice"], sign: "茶坊", cloth: GAMBOGE, seed: 49 });
+  qCaiLou(g, -340, 854, 86, 174, 51);
+  qCaiLou(g, 1334, 856, 94, 186, 53);
   // 酒旗旗杆（旗面为动态层）
   for (const f of FLAGS) {
-    ink.inkStroke(g, [[f.px, 950], [f.px - 3, 720], [f.px + 2, f.top - 26]], { color: "#4a3725", width: 5.0, alpha: 0.92, seed: f.seed, wobble: 0.6, taper: false, step: 6, passes: 2 });
-    g.fillStyle = "#c3a15d"; g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.arc(f.px + 2, f.top - 28, 4.2, 0, TAU); g.fill(); g.stroke();
-    g.strokeStyle = "#4a3725"; g.lineWidth = 3.0; g.beginPath(); g.moveTo(f.px + 2, f.top); g.lineTo(f.px + f.w + 8, f.top - 5); g.stroke();
+    ink.inkStroke(g, [[f.px, 842], [f.px - 4, 620], [f.px + 2, f.top - 26]], { color: "#4a3725", width: 6.0, alpha: 0.92, seed: f.seed, wobble: 0.6, taper: false, step: 6, passes: 2 });
+    g.fillStyle = "#c3a15d"; g.strokeStyle = INK; g.lineWidth = 1.8; g.beginPath(); g.arc(f.px + 2, f.top - 28, 5.0, 0, TAU); g.fill(); g.stroke();
+    g.strokeStyle = "#4a3725"; g.lineWidth = 3.6; g.beginPath(); g.moveTo(f.px + 2, f.top); g.lineTo(f.px + f.w + 8, f.top - 6); g.stroke();
   }
-  // 柳岸
-  qWillow(g, 10, 946, 258, 28, 631, {});
-  qWillow(g, 1000, 946, 272, -18, 632, {});
-  qWillow(g, 1352, 946, 250, -26, 633, {});
-  qWillow(g, -286, 944, 230, 22, 634, {});
-  // 虹桥
+  // 街面
+  qBankStreet(g);
+  // 虹桥（含桥台、拱骨、桥板、栏杆、桥头灯）
   qBridge(g);
-  qBanks(g);
-  // 桥头伞摊与货担
-  qStall(g, 74, deckY(74), 0.9);
-  qStall(g, 914, deckY(914), 0.9);
+  // 桥头垂柳与摊担
+  qWillow(g, -154, 846, 304, 24, 631, {});
+  qWillow(g, 1044, 846, 314, -22, 632, {});
+  qWillow(g, 1360, 848, 292, -26, 633, {});
+  qWillow(g, -376, 848, 286, 22, 634, {});
+  qStall(g, -186, 842, 1.12);
+  qStall(g, 1076, 842, 1.12);
   // 飘落的柳絮
   const rngS = seededRandom(661);
-  for (let i = 0; i < 26; i++) { g.fillStyle = withAlpha("#f6f0de", 0.5 + rngS() * 0.3); g.beginPath(); g.ellipse(50 + rngS() * 1100, 360 + rngS() * 420, 1.5 + rngS() * 1.6, 1 + rngS(), rngS() * 3, 0, TAU); g.fill(); }
+  for (let i = 0; i < 40; i++) { g.fillStyle = withAlpha("#f6f0de", 0.5 + rngS() * 0.3); g.beginPath(); g.ellipse(VIEW_L + rngS() * VIEW_W, 360 + rngS() * 420, 1.5 + rngS() * 1.6, 1 + rngS(), rngS() * 3, 0, TAU); g.fill(); }
 }
 
 function qStall(g, x, y, s = 1) {
@@ -539,9 +635,9 @@ function qStall(g, x, y, s = 1) {
 
 /* 酒旗（旗面随本地时间飘动） */
 const FLAGS = [
-  { px: -34, top: 430, w: 40, h: 78, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 811, phase: 0.4 },
-  { px: 1004, top: 424, w: 44, h: 86, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 812, phase: 1.7 },
-  { px: 1326, top: 470, w: 34, h: 64, text: "新酒", color: "#e6d6b0", textColor: "#4a3320", seed: 813, phase: 2.6 },
+  { px: -124, top: 356, w: 52, h: 96, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 811, phase: 0.4 },
+  { px: 1104, top: 342, w: 54, h: 98, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 812, phase: 1.7 },
+  { px: 1302, top: 382, w: 44, h: 80, text: "新酒", color: "#e6d6b0", textColor: "#4a3320", seed: 813, phase: 2.6 },
 ];
 
 function drawQmFlags(ctx, t) {
@@ -565,7 +661,7 @@ function drawQmFlags(ctx, t) {
     ctx.strokeStyle = "rgba(157,64,48,0.7)"; ctx.lineWidth = 2.2;
     ctx.beginPath(); ctx.moveTo(2, 2); ctx.lineTo(2, h - 5); ctx.stroke();
     // 字（随笔势略摆）
-    const fs = f.text.length > 1 ? 24 : 38;
+    const fs = f.text.length > 1 ? 26 : 46;
     for (let i = 0; i < f.text.length; i++) {
       const cy = h * 0.32 + i * fs * 1.08 + (f.text.length > 1 ? 0 : 0);
       const wave = Math.sin(t * 3.1 + f.phase - 0.45 * 3.2) * (2 + 0.45 * 6) * (0.55 + 0.45 * sw);
@@ -580,19 +676,19 @@ function drawQmFlags(ctx, t) {
 /* ============================== 标题卡 ============================== */
 
 function drawQmTitle(ctx) {
-  const x = 40, y = 34, w = 544, h = 154;
+  const x = 16, y = 18, w = 504, h = 142;
   ctx.save();
   ctx.fillStyle = "rgba(50,36,18,0.2)"; ctx.beginPath(); ctx.roundRect(x + 4, y + 5, w, h, 7); ctx.fill();
   ctx.fillStyle = "rgba(251,244,226,0.95)"; ctx.beginPath(); ctx.roundRect(x, y, w, h, 6); ctx.fill();
   ctx.strokeStyle = "#33281a"; ctx.lineWidth = 2.8; ctx.stroke();
   ctx.strokeStyle = "rgba(51,40,26,0.7)"; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.roundRect(x + 5.5, y + 5.5, w - 11, h - 11, 3); ctx.stroke();
   // 朱印
-  ink.seal(ctx, x + 13, y + 21, 58, "清", { color: VERM, seed: 17, textColor: "#f8efd9" });
-  drawText(ctx, "清明上河图", x + 88, y + 68, { size: 64, family: "kai", weight: "bold", color: "#261c12", letterSpacing: 7 });
-  drawText(ctx, "Along the River During the Qingming Festival", x + 93, y + 103, { size: 19.5, family: "latinDisplay", style: "italic", weight: "bold", color: "#4a3523", letterSpacing: 0.5 });
-  drawText(ctx, "约 1100 年 · 张择端（传）· 绢本设色", x + 93, y + 134, { size: 20.5, family: "kai", weight: "bold", color: "#7a3c28", letterSpacing: 1.3 });
+  ink.seal(ctx, x + 12, y + 18, 54, "清", { color: VERM, seed: 17, textColor: "#f8efd9" });
+  drawText(ctx, "清明上河图", x + 80, y + 64, { size: 60, family: "kai", weight: "bold", color: "#261c12", letterSpacing: 6 });
+  drawText(ctx, "Along the River During the Qingming Festival", x + 85, y + 97, { size: 18.5, family: "latinDisplay", style: "italic", weight: "bold", color: "#4a3523", letterSpacing: 0.4 });
+  drawText(ctx, "约 1100 年 · 张择端（传）· 绢本设色", x + 85, y + 126, { size: 19.5, family: "kai", weight: "bold", color: "#7a3c28", letterSpacing: 1.2 });
   // 虹桥小纹饰
-  const bx = x + w - 40, by = y + 26;
+  const bx = x + w - 34, by = y + 24;
   ctx.strokeStyle = "rgba(63,100,114,0.85)"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(bx - 18, by + 14); ctx.quadraticCurveTo(bx, by - 12, bx + 18, by + 14); ctx.stroke();
   ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(bx - 24, by + 14); ctx.lineTo(bx + 24, by + 14); ctx.stroke();
   ctx.restore();
@@ -601,40 +697,46 @@ function drawQmTitle(ctx) {
 /* ============================== 市井人物（程序动画：驻足、回头、指点） ============================== */
 
 const ROBES = ["#c9b58f", "#8ba3a3", "#bb8b6d", "#bfa55e", "#93a582", "#cba69c", "#6f8b99", "#d9c49b"];
-const PEOPLE = [
-  { x: -338, y: 964, s: 0.94, type: "merchant", c: 2, d: 1, react: 2.22, ph: 0.4 },
-  { x: -290, y: 966, s: 1.0, type: "woman", c: 5, d: 1, react: 2.34, ph: 1.3 },
-  { x: -240, y: 962, s: 0.92, type: "porter", c: 3, d: 1, react: 2.2, ph: 2.1 },
-  { x: -170, y: 964, s: 1.0, type: "scholar", c: 1, d: 1, react: 2.12, ph: 0.9 },
-  { x: -112, y: 962, s: 0.92, type: "merchant", c: 6, d: 1, react: 2.28, ph: 3.2 },
-  { x: -62, y: 962, s: 1.02, type: "woman", c: 2, d: 1, react: 2.05, ph: 1.7 },
-  { x: -12, y: 956, s: 1.04, type: "merchant", c: 7, d: 1, react: 2.16, ph: 4.1 },
-  { x: 48, y: deckY(48) + 3, s: 1.0, type: "elder", c: 0, d: 1, react: 2.0, ph: 2.8 },
-  { x: 104, y: deckY(104) + 3, s: 1.0, type: "scholar", c: 4, d: 1, react: 2.1, ph: 0.2 },
-  { x: 152, y: deckY(152) + 3, s: 0.74, type: "child", c: 2, d: 1, react: 1.86, ph: 1.1 },
-  { x: 190, y: deckY(190) + 3, s: 1.0, type: "woman", c: 1, d: 1, react: 2.18, ph: 3.4 },
-  { x: 224, y: deckY(224) + 3, s: 0.96, type: "porter", c: 0, d: 1, react: 2.28, ph: 4.7 },
-  { x: 792, y: deckY(792) + 3, s: 0.72, type: "child", c: 4, d: -1, react: 1.9, ph: 2.2 },
-  { x: 836, y: deckY(836) + 3, s: 1.0, type: "woman", c: 3, d: -1, react: 2.14, ph: 0.7 },
-  { x: 874, y: deckY(874) + 3, s: 1.02, type: "scholar", c: 6, d: -1, react: 2.06, ph: 1.5 },
-  { x: 912, y: deckY(912) + 3, s: 0.98, type: "merchant", c: 2, d: -1, react: 2.2, ph: 3.9 },
-  { x: 944, y: deckY(944) + 3, s: 1.04, type: "woman", c: 5, d: -1, react: 2.28, ph: 2.6 },
-  { x: 1002, y: 958, s: 1.0, type: "merchant", c: 1, d: -1, react: 2.12, ph: 4.4 },
-  { x: 1044, y: 960, s: 0.9, type: "porter", c: 3, d: -1, react: 2.3, ph: 0.5 },
-  { x: 1090, y: 962, s: 1.04, type: "scholar", c: 0, d: -1, react: 2.18, ph: 1.9 },
-  { x: 1138, y: 960, s: 0.96, type: "elder", c: 7, d: -1, react: 2.24, ph: 3.0 },
-  { x: 1212, y: 962, s: 1.02, type: "woman", c: 4, d: -1, react: 2.34, ph: 1.2 },
-  { x: 1264, y: 962, s: 0.98, type: "child", c: 3, d: -1, react: 2.02, ph: 2.9 },
-  { x: 1336, y: 962, s: 1.0, type: "merchant", c: 5, d: -1, react: 2.28, ph: 0.1 },
-  { x: -356, y: 964, s: 1.0, type: "elder", c: 4, d: 1, react: 2.3, ph: 1.6 },
+const PEOPLE_DEF = [
+  // 左岸街市（近排脚底贴路面 y=roadY(x)+3；back 为桥面远排：抬高 16、体型略小，画得略淡形成纵深）
+  { x: -378, s: 1.95, type: "scholar", c: 1, d: 1, react: 2.22 },
+  { x: -326, s: 1.9, type: "woman", c: 5, d: 1, react: 2.34 },
+  { x: -250, s: 2.0, type: "merchant", c: 2, d: 1, react: 2.06 },
+  { x: -198, s: 1.42, type: "child", c: 4, d: 1, react: 1.9 },
+  { x: -160, s: 1.98, type: "elder", c: 0, d: 1, react: 2.12 },
+  // 虹桥近排（间距拉开，留出车轮所在的路面与栏杆）
+  { x: -102, s: 1.96, type: "scholar", c: 4, d: 1, react: 2.1 },
+  { x: 36, s: 1.92, type: "woman", c: 1, d: 1, react: 2.26 },
+  { x: 176, s: 2.0, type: "elder", c: 0, d: 1, react: 2.18 },
+  { x: 330, s: 1.44, type: "child", c: 2, d: 1, react: 1.86 },
+  { x: 498, s: 1.98, type: "merchant", c: 7, d: 1, react: 2.06 },
+  { x: 690, s: 1.94, type: "woman", c: 3, d: 1, react: 2.18 },
+  { x: 840, s: 1.96, type: "scholar", c: 4, d: 1, react: 2.0 },
+  { x: 958, s: 1.9, type: "porter", c: 0, d: 1, react: 2.3 },
+  // 虹桥远排（桥的另一侧，稍小、略高）
+  { x: -38, s: 1.4, type: "scholar", c: 1, d: 1, react: 2.2, back: true },
+  { x: 106, s: 1.42, type: "porter", c: 3, d: 1, react: 2.12, back: true },
+  { x: 256, s: 1.36, type: "woman", c: 3, d: 1, react: 2.06, back: true },
+  { x: 420, s: 1.42, type: "merchant", c: 6, d: 1, react: 2.24, back: true },
+  { x: 596, s: 1.38, type: "scholar", c: 0, d: 1, react: 1.98, back: true },
+  { x: 770, s: 1.4, type: "woman", c: 4, d: 1, react: 2.14, back: true },
+  { x: 906, s: 1.36, type: "elder", c: 7, d: 1, react: 2.22, back: true },
+  // 右岸街市
+  { x: 1046, s: 1.94, type: "woman", c: 1, d: -1, react: 2.2 },
+  { x: 1106, s: 2.0, type: "merchant", c: 1, d: -1, react: 2.08 },
+  { x: 1180, s: 1.96, type: "scholar", c: 0, d: -1, react: 2.22 },
+  { x: 1250, s: 1.98, type: "elder", c: 7, d: -1, react: 2.0 },
+  { x: 1312, s: 1.46, type: "child", c: 3, d: -1, react: 1.9 },
+  { x: 1354, s: 1.96, type: "merchant", c: 5, d: -1, react: 2.28 },
   // 前景两位稍大的看客（收边、增层次）
-  { x: -72, y: 1008, s: 1.3, type: "scholar", c: 1, d: 1, react: 2.12, ph: 2.4, fg: true },
-  { x: 1036, y: 1008, s: 1.26, type: "elder", c: 0, d: -1, react: 2.22, ph: 4.0, fg: true },
+  { x: -318, y: 966, s: 2.5, type: "scholar", c: 1, d: 1, react: 2.1, fg: true },
+  { x: 1318, y: 966, s: 2.42, type: "elder", c: 0, d: -1, react: 2.2, fg: true },
 ];
+const PEOPLE = PEOPLE_DEF.map((p, i) => ({ ...p, y: p.y ?? roadY(p.x) + (p.back ? -16 : 3), ph: p.ph ?? ((i * 1.73) % 5) }));
 
 function drawPerson(ctx, p, t, local) {
   const s = p.s, dir = p.d;
-  const watch = smoothstep(p.react, p.react + 0.36, local) * (1 - smoothstep(3.7, 4.5, local));
+  const watch = smoothstep(p.react, p.react + 0.36, local) * (1 - smoothstep(4.12, 4.62, local));
   const walk = 1 - watch;
   const stride = Math.sin(t * 5.2 + p.ph) * 2.4 * walk * s;
   const bob = Math.abs(Math.sin(t * 5.2 + p.ph)) * 1.3 * walk * s;
@@ -771,40 +873,71 @@ function inkCol(hex, amt) {
 }
 
 function drawQmCrowd(ctx, t, local) {
-  for (const p of PEOPLE) if (!p.fg) drawPerson(ctx, p, t, local);
+  ctx.save(); ctx.globalAlpha *= 0.82;
+  for (const p of PEOPLE) if (p.back) drawPerson(ctx, p, t, local);
+  ctx.restore();
+  for (const p of PEOPLE) if (!p.back && !p.fg) drawPerson(ctx, p, t, local);
   for (const p of PEOPLE) if (p.fg) drawPerson(ctx, p, t, local);
 }
 
 /* ============================== 市井对白气泡 ============================== */
 
+/* 对白框钉在镜头前（屏幕逻辑坐标），不随世界卷走；尾巴逐帧指向画面里正在回头的路人。 */
 const BUBBLES = [
-  { x: 24, y: 544, w: 296, h: 46, text: "奇哉，此鸟竟能骑行！", t0: 2.08, t1: 4.42, ax: 150 },
-  { x: 22, y: 478, w: 178, h: 42, text: "我也要学！", t0: 2.0, t1: 4.28, ax: 150 },
-  { x: 770, y: 594, w: 302, h: 46, text: "这车……竟不用牛拉？", t0: 2.26, t1: 4.42, ax: 846 },
-  { x: 876, y: 430, w: 312, h: 46, text: "快看桥顶！鹈鹕骑车！", t0: 2.42, t1: 4.42, ax: 940 },
+  { x: 916, y: 480, w: 312, h: 48, lines: ["这车……竟不用牛拉？"], size: 24, t0: 1.84, t1: 3.42, tailX: 1012 },
+  { x: 932, y: 536, w: 312, h: 48, lines: ["快看桥顶！鹈鹕骑车！"], size: 24, t0: 1.92, t1: 3.42, tailX: 1060 },
+  { x: 8, y: 438, w: 160, h: 44, lines: ["我也要学！"], size: 22.5, t0: 2.1, t1: 4.44, tailX: 96 },
+  { x: 8, y: 490, w: 160, h: 76, lines: ["奇哉，此鸟", "竟能骑行！"], size: 22.5, t0: 2.2, t1: 4.44, tailX: 96 },
 ];
 
-function drawQmBubbles(ctx, local) {
+function drawQmBubbles(ctx, local, dx, t) {
+  ctx.save(); ctx.translate(-dx, 0);
   for (const b of BUBBLES) {
-    const appear = clamp((local - b.t0) / 0.28, 0, 1);
-    const out = 1 - smoothstep(b.t1 - 0.32, b.t1, local);
-    const a = smoothstep(0, 0.5, appear) * out;
+    const appear = clamp((local - b.t0) / 0.22, 0, 1);
+    const out = 1 - smoothstep(b.t1 - 0.3, b.t1, local);
+    const a = smoothstep(0, 0.6, appear) * out;
     if (a <= 0.01) continue;
-    const sc = 0.82 + 0.18 * easeOutBack(appear);
+    const sc = 0.84 + 0.16 * easeOutBack(appear);
     const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     ctx.save(); ctx.globalAlpha *= a; ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
-    // 指向小尾巴
-    const tx = clamp(b.ax, b.x + 26, b.x + b.w - 26);
+    // 尾巴指向：屏幕里离 tailX 最近、正在回头看的路人
+    let tgt = null, best = 1e9;
+    for (const p of PEOPLE) {
+      if (p.fg) continue;
+      const sx = p.x + dx;
+      if (sx < -380 || sx > 1380) continue;
+      const hy = p.y - 66 * p.s * 0.92;
+      if (hy < b.y + b.h + 10) continue;
+      const watch = smoothstep(p.react, p.react + 0.36, local) * (1 - smoothstep(4.12, 4.62, local));
+      if (watch < 0.45) continue;
+      const dd = Math.abs(sx - b.tailX);
+      if (dd < best) { best = dd; tgt = { x: sx, y: hy }; }
+    }
+    const tw = clamp(tgt ? tgt.x : b.tailX, b.x + 26, b.x + b.w - 26);
+    const by = b.y + b.h - 2;
+    let tx = tw, ty = by + 22;
+    if (tgt) {
+      const ux = tgt.x - tw, uy = tgt.y - by;
+      const L = Math.hypot(ux, uy) || 1;
+      const tl = Math.min(L * 0.62, 48);
+      tx = tw + (ux / L) * tl; ty = by + (uy / L) * tl;
+    }
     ctx.fillStyle = "rgba(252,245,226,0.96)"; ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.lineJoin = "round";
-    ctx.beginPath(); ctx.moveTo(tx - 10, b.y + b.h - 2); ctx.lineTo(tx + 3, b.y + b.h + 15); ctx.lineTo(tx + 12, b.y + b.h - 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(tw - 10, by); ctx.lineTo(tx, ty); ctx.lineTo(tw + 11, by); ctx.closePath(); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 9); ctx.fill(); ctx.stroke();
     // 盖住尾巴与气泡边框的接缝
-    ctx.fillStyle = "rgba(252,245,226,0.96)"; ctx.fillRect(tx - 8, b.y + b.h - 4, 18, 6);
+    ctx.fillStyle = "rgba(252,245,226,0.96)"; ctx.fillRect(tw - 8, b.y + b.h - 4, 18, 6);
     // 朱点
-    ctx.fillStyle = VERM; ctx.beginPath(); ctx.arc(b.x + 16, b.y + b.h / 2, 4.6, 0, TAU); ctx.fill();
-    drawText(ctx, b.text, b.x + 28, b.y + b.h / 2 + 1, { size: 23.5, family: "kai", weight: "bold", color: "#2b2118", baseline: "middle", letterSpacing: 1.0 });
+    ctx.fillStyle = VERM; ctx.beginPath(); ctx.arc(b.x + 14, b.y + b.h / 2, 4.3, 0, TAU); ctx.fill();
+    const lh = b.size * 1.32;
+    const x0 = b.x + 26;
+    for (let i = 0; i < b.lines.length; i++) {
+      const yy = cy + 1 - ((b.lines.length - 1) * lh) / 2 + i * lh;
+      drawText(ctx, b.lines[i], x0, yy, { size: b.size, family: "kai", weight: "bold", color: "#2b2118", baseline: "middle", letterSpacing: 0.6 });
+    }
     ctx.restore();
   }
+  ctx.restore();
 }
 
 /* ============================== 动态：尘土、速度线、飘絮 ============================== */
@@ -818,34 +951,41 @@ function qmPuff(ctx, x, y, r, alpha) {
   ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
 }
 
-function drawQmFx(ctx, pose, t, local) {
-  const gy = pose.groundY;
-  // 后轮尘土
-  for (let i = 0; i < 4; i++) {
-    const ph = ((t * 1.35 + i * 0.25) % 1);
-    const x = 300 - ph * 76 - i * 4, y = gy - 4 - ph * 15 - i * 2;
-    qmPuff(ctx, x, y, 7 + ph * 15, (1 - ph) * 0.4);
+function drawQmFx(ctx, pose, t, local, ct) {
+  // 车轮与桥面接触的软影（随路面高度与坡度走）
+  ctx.save();
+  for (const [wx, wy] of [[ct.xr, ct.yr], [ct.xf, ct.yf]]) {
+    ctx.fillStyle = "rgba(54,40,24,0.15)";
+    ctx.beginPath(); ctx.ellipse(wx + 8, wy + 2.5, 64, 8.5, ct.rot, 0, TAU); ctx.fill();
+    ctx.fillStyle = "rgba(54,40,24,0.09)";
+    ctx.beginPath(); ctx.ellipse(wx + 14, wy + 3.5, 88, 5.5, ct.rot, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+  // 后轮扬尘（贴着桥面随高度起伏）
+  for (let i = 0; i < 5; i++) {
+    const ph = ((t * 1.35 + i * 0.21) % 1);
+    const x = ct.xr - 18 - ph * 92 - i * 5;
+    const y = roadY(x) + ct.bob - 4 - ph * 20 - i * 2;
+    qmPuff(ctx, x, y, 8 + ph * 20, (1 - ph) * 0.36);
   }
   // 速度线（细毫飞白）
   const sp = 0.65 + 0.35 * window01(local, 1.9, 4.2, 0.4);
   ctx.save(); ctx.lineCap = "round";
   for (let i = 0; i < 6; i++) {
-    const y = 704 + i * 23 + 3 * Math.sin(t * 6 + i);
+    const y = 704 + i * 23 + ct.dy + 3 * Math.sin(t * 6 + i);
     const len = (26 + 12 * Math.sin(t * 7.2 + i * 1.3)) * sp;
     ctx.strokeStyle = "rgba(86,72,55," + (0.24 - i * 0.02).toFixed(3) + ")"; ctx.lineWidth = 1.7;
     ctx.beginPath(); ctx.moveTo(282 - i * 3, y); ctx.lineTo(282 - i * 3 - len, y - 2); ctx.stroke();
   }
   ctx.restore();
   // 飘絮
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 22; i++) {
     const px = VIEW_L + ((t * (20 + (i % 4) * 5) + i * 137 + 50) % VIEW_W);
     const py = 250 + ((i * 71) % 470) + 14 * Math.sin(t * 0.9 + i);
     ctx.fillStyle = "rgba(250,246,232," + (0.5 + 0.25 * Math.sin(t + i)) + ")";
     ctx.beginPath(); ctx.ellipse(px, py, 2.1, 1.2, i + t * 0.2, 0, TAU); ctx.fill();
   }
 }
-
-/* ============================== 主体：界画工笔的鹈鹕与自行车 ============================== */
 
 function qmCircle(hub, r, n = 60) {
   const out = [];
@@ -1208,24 +1348,30 @@ function qmRig(ctx, pose, t, local) {
   qmLeg(ctx, pose, "near", 1290);
   qmWingNear(ctx, pose, t, local);
 }
-
 /* ============================== render ============================== */
-const BG_QM = "s06_qm_bg_v2";
+const BG_QM = "s06_qm_bg_v3";
 export default {
   id: "s06_qingming",
   render(ctx, t, env) {
     const local = env.local;
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;   // --scene 预览无 scrollDx：dx=0，主角在 500
+    const heroX = 500 - dx;                                       // 主角当前世界 x（舞台已把 pose 平移 −dx）
     const pose = computePose(t);
+    const ct = rigContact(pose, heroX);                           // 前后轮同时贴住桥面的整体 dy / 俯仰
     drawLayer(ctx, layer(BG_QM, drawQmBg));
     drawQmFlags(ctx, t);
     drawQmCrowd(ctx, t, local);
-    drawQmFx(ctx, pose, t, local);
+    drawQmFx(ctx, pose, t, local, ct);
+    ctx.save();
+    ctx.translate(ct.ax, ct.ay + ct.dy); ctx.rotate(ct.rot); ctx.translate(-ct.ax, -ct.ay);
     qmRig(ctx, pose, t, local);
-    drawQmBubbles(ctx, local);
-    drawQmTitle(ctx);
+    ctx.restore();
+    drawQmBubbles(ctx, local, dx, t);
+    const titleA = 1 - smoothstep(5.86, 5.98, local);
+    if (titleA > 0.001) {
+      // 入场时标题贴在版块左缘（画框）随卷轴滑到屏幕左上，之后钉住；离场前淡出
+      const titleX = dx > 0 ? Math.max(16, dx - 372.9) : 16;
+      ctx.save(); ctx.translate(titleX - 16 - dx, 0); ctx.globalAlpha *= titleA; drawQmTitle(ctx); ctx.restore();
+    }
   },
 };
-
-
-
-
