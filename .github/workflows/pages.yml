@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry-1.outputs.page_url || steps.deployment-retry-2.outputs.page_url || steps.deployment-retry-3.outputs.page_url }}
     steps:
       - name: Checkout main
         uses: actions/checkout@v7
@@ -50,6 +50,38 @@ jobs:
           path: _site
           include-hidden-files: true
 
+      # deploy-pages 可能在刚上传后读到空的 artifact 列表（actions/deploy-pages#451）。
+      # 只重试部署并逐次等待；重试上传会产生两个 github-pages artifact。
       - name: Deploy to GitHub Pages
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Wait before Pages deployment retry 1
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 10
+
+      - name: Retry Pages deployment 1
+        id: deployment-retry-1
+        if: steps.deployment.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Wait before Pages deployment retry 2
+        if: steps.deployment-retry-1.outcome == 'failure'
+        run: sleep 30
+
+      - name: Retry Pages deployment 2
+        id: deployment-retry-2
+        if: steps.deployment-retry-1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+
+      - name: Wait before Pages deployment retry 3
+        if: steps.deployment-retry-2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Retry Pages deployment 3
+        id: deployment-retry-3
+        if: steps.deployment-retry-2.outcome == 'failure'
         uses: actions/deploy-pages@v5
