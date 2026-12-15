@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Pelican Test — offline audio render</title>
+<style>body{background:#101418;color:#c8d6d0;font:14px/1.6 ui-monospace,Consolas,monospace;padding:24px}pre{white-space:pre-wrap}</style>
+</head>
+<body>
+<h1>《鹈鹕测试》离线音频渲染</h1>
+<pre id="status">loading audio/offline.js …</pre>
+<script type="module">
+// 由 tools/render-audio.mjs 通过 CDP 打开的无头页面：
+//   window.__audioReady            → Promise，模块与 API 就绪后 resolve(true)
+//   window.__startRender({sampleRate}) → 启动离线渲染（不等待）
+//   window.__getStatus()            → { phase, message, elapsedMs, ... } 进度 / 错误
+//   window.__renderPromise          → 渲染 Promise（resolve 为 meta）
+//   window.__getAudioMeta()         → { sampleRate, channels, frames, seconds, wavBytes, chunkSize, chunkCount, peak, rmsApprox, elapsedMs }
+//   window.__getWavChunk(index[, sizeBytes]) → base64 字符串分块（默认 1 MiB），按顺序拼接即 WAV
+//   window.__renderAudio(opts)      → 直接 await 的渲染入口（等价于 startRender 的底层）
+const statusEl = document.getElementById('status');
+window.__audioStatus = { phase: 'loading', message: 'loading module' };
+window.__renderError = null;
+window.__audioResultMeta = null;
+
+let _result = null;
+const _api = {};
+
+window.__audioReady = import('./offline.js').then((mod) => {
+  _api.renderFilmOffline = mod.renderFilmOffline;
+  _api.audioBufferToWav = mod.audioBufferToWav;
+  _api.render = async (opts = {}) => {
+    const t0 = performance.now();
+    let last = { phase: 'starting', message: 'starting offline render' };
+    const set = (s) => {
+      last = Object.assign({}, last, s, { elapsedMs: Math.round(performance.now() - t0) });
+      window.__audioStatus = Object.assign({}, last);
+      statusEl.textContent = JSON.stringify({ phase: last.phase, message: last.message, elapsedMs: last.elapsedMs }, null, 2);
+    };
+    set({ phase: 'starting', message: 'starting offline render' });
+    try {
+      const buf = await mod.renderFilmOffline({
+        sampleRate: opts.sampleRate ?? 48000,
+        onStatus: (s) => set(s),
+      });
+      set({ phase: 'encoding', message: 'audioBufferToWav()…' });
+      await new Promise((r) => setTimeout(r, 0));
+      const wav = mod.audioBufferToWav(buf);
+      // 快速估算（Node 侧 verify 会做精确逐样本校验）
+      let peak = 0, sum = 0, n = 0, nonFinite = 0;
+      for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+        const d = buf.getChannelData(ch);
+        for (let i = 0; i < d.length; i++) {
+          const a = d[i];
+          if (!Number.isFinite(a)) { nonFinite++; continue; }
+          const aa = a < 0 ? -a : a; if (aa > peak) peak = aa; sum += a * a; n++;
+        }
+      }
+      const meta = {
+        sampleRate: buf.sampleRate, channels: buf.numberOfChannels, frames: buf.length,
+        seconds: buf.length / buf.sampleRate, wavBytes: wav.byteLength,
+        chunkSize: 1048576, chunkCount: Math.ceil(wav.byteLength / 1048576),
+        peak: Number(peak.toFixed(5)), rms: Number(Math.sqrt(sum / Math.max(1, n)).toFixed(5)), nonFinite,
+        elapsedMs: Math.round(performance.now() - t0),
+      };
+      _result = { buf, wav };
+      window.__audioResultMeta = meta;
+      set({ phase: 'done', message: 'offline audio ready', meta });
+      return meta;
+    } catch (err) {
+      const msg = String(err && err.stack || err);
+      window.__renderError = msg;
+      set({ phase: 'error', message: msg });
+      throw err;
+    }
+  };
+  _api.getWavChunk = (index, size = 1048576) => {
+    if (!_result) throw new Error('no rendered WAV; call __startRender first');
+    const wav = _result.wav, bytes = new Uint8Array(wav);
+    const start = Math.max(0, index | 0) * size;
+    if (start >= bytes.length) return '';
+    const end = Math.min(bytes.length, start + size);
+    const part = bytes.subarray(start, end);
+    let s = '';
+    const step = 0x8000;
+    for (let i = 0; i < part.length; i += step) s += String.fromCharCode.apply(null, part.subarray(i, Math.min(part.length, i + step)));
+    return btoa(s);
+  };
+  _api.release = () => { _result = null; window.__audioResultMeta = null; };
+  window.__audioApi = _api;
+  window.__renderAudio = (opts) => _api.render(opts);
+  window.__getWavChunk = (i, size) => _api.getWavChunk(i, size);
+  window.__getAudioMeta = () => window.__audioResultMeta;
+  window.__getStatus = () => window.__audioStatus;
+  window.__startRender = (opts = {}) => {
+    window.__renderPromise = _api.render(opts);
+    window.__renderPromise.catch(() => {});
+    return true;
+  };
+  window.__audioStatus = { phase: 'ready', message: 'module ready' };
+  statusEl.textContent = 'module ready. call window.__startRender({sampleRate:48000}) from CDP.';
+  return true;
+}).catch((err) => {
+  const msg = String(err && err.stack || err);
+  window.__renderError = msg;
+  window.__audioStatus = { phase: 'error', message: 'module load failed: ' + msg };
+  statusEl.textContent = 'module load failed: ' + msg;
+  throw err;
+});
+</script>
+</body>
+</html>

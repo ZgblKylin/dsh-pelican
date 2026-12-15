@@ -1,0 +1,9 @@
+node_modules/
+shots/
+frames/
+out/
+tmp/
+.chrome-profile*/
+*.log
+audio/build/
+tools/.cache/

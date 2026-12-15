@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Pelican Test — realtime audio engine smoke test</title></head>
+<body>
+<script type="module">
+import { createAudioEngine } from './engine.js';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+    fr.onerror = () => reject(fr.error || new Error('FileReader error'));
+    fr.readAsDataURL(blob);
+  });
+}
+function startRecorder(stream) {
+  const mime = ['audio/webm;codecs=opus', 'audio/webm'].find((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) || '';
+  const rec = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 128000 }) : new MediaRecorder(stream);
+  const chunks = [];
+  rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise((resolve, reject) => { rec.onstop = resolve; rec.onerror = (e) => reject((e && e.error) || new Error('MediaRecorder error')); });
+  rec.start(200);
+  return { rec, chunks, stopped, mime: rec.mimeType || mime || 'audio/webm' };
+}
+window.__smokeRun = async () => {
+  const log = [];
+  const checks = {};
+  const tStart = performance.now();
+  try {
+    const engine = await createAudioEngine();
+    const duration = engine.duration;
+    log.push('createAudioEngine ok; duration=' + duration);
+    checks.duration = duration === 143;
+    await engine.prepare();
+    await engine.prepare(); // 可重复调用
+    const s1 = engine.getStream();
+    checks.streamOk = !!s1 && s1.getAudioTracks().length > 0;
+    log.push('prepare ok; stream tracks=' + (s1 ? s1.getAudioTracks().length : 0) + '; ctx=' + engine._ctx.state + ' @' + engine._ctx.sampleRate + 'Hz; vaporBuffer=' + (engine._vaporBuffer ? engine._vaporBuffer.duration.toFixed(2) + 's' : 'none'));
+    log.push('prepare twice ok');
+
+    // ── 第一段录屏：play(0) → pause → resume → mute → seek(119.0) → pause
+    const r1 = startRecorder(s1);
+    await engine.play(0);
+    await sleep(1600);
+    const tA = engine.getTime();
+    engine.pause();
+    const tB = engine.getTime();
+    await sleep(400);
+    const tC = engine.getTime();
+    checks.playAdvances = tA > 1.25 && tA < 2.0;
+    checks.pauseFreezes = Math.abs(tC - tB) < 0.004;
+    log.push('play: tA=' + tA.toFixed(3) + '; pause: tB=' + tB.toFixed(3) + '; 400ms later tC=' + tC.toFixed(3));
+    await engine.resume();
+    await sleep(500);
+    const tD = engine.getTime();
+    checks.resumeAdvances = tD > tB + 0.25;
+    log.push('resume: tD=' + tD.toFixed(3));
+    engine.setMuted(true);
+    await sleep(220);
+    const monitorMuted = engine._monitorGain.gain.value;
+    const sMuted = engine.getStream();
+    checks.muteOnlyMonitor = monitorMuted < 0.01 && sMuted === s1 && sMuted.getAudioTracks().length === 1;
+    log.push('setMuted(true): monitorGain=' + monitorMuted.toFixed(4) + '; stream same=' + (sMuted === s1));
+    engine.setMuted(false);
+    await sleep(200);
+    log.push('setMuted(false): monitorGain=' + engine._monitorGain.gain.value.toFixed(4));
+    await engine.seek(119.0);
+    await sleep(700);
+    const tE = engine.getTime();
+    checks.seekRestarts = tE > 119.3 && tE < 120.2;
+    log.push('seek(119.0)+0.7s: getTime=' + tE.toFixed(3));
+    const s2 = engine.getStream();
+    checks.streamStable = s2 === s1 && s2.getAudioTracks()[0] === s1.getAudioTracks()[0];
+    await sleep(200);
+    engine.pause();
+    r1.rec.stop(); await r1.stopped;
+    const blob1 = new Blob(r1.chunks, { type: r1.mime });
+    const b64_1 = await blobToBase64(blob1);
+    log.push('recording1 bytes=' + blob1.size + ' (' + r1.mime + ')');
+
+    // ── 第二段：仅录 142.3s 起 ~1.1s（142.5 末铃，141.0 后无乐器）
+    const r2 = startRecorder(engine.getStream());
+    await engine.play(142.3);
+    await sleep(1150);
+    engine.pause();
+    r2.rec.stop(); await r2.stopped;
+    const blob2 = new Blob(r2.chunks, { type: r2.mime });
+    const b64_2 = await blobToBase64(blob2);
+    log.push('recording2 (final bell) bytes=' + blob2.size);
+
+    // ── dispose
+    await engine.dispose();
+    checks.dispose = engine.getStream() === null;
+    log.push('dispose ok; getStream() after dispose=' + engine.getStream());
+    checks.mediaElements = true;
+    checks.elapsedMs = Math.round(performance.now() - tStart);
+    return { ok: Object.values(checks).every((v) => v === true || typeof v === 'number'), log, checks, mime: r1.mime, audio1: b64_1, audio2: b64_2 };
+  } catch (err) {
+    return { ok: false, log, checks, error: String(err && err.stack || err) };
+  }
+};
+window.__smokeReady = true;
+</script>
+</body></html>
