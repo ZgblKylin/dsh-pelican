@@ -10,11 +10,12 @@ import { fileURLToPath } from 'node:url';
 import { computeFrameRange, scanFrames, readManifest, DURATION } from './lib/frames.mjs';
 import { readWavInfo } from './lib/wav.mjs';
 import { computeSourceStamp, newestMtimeMs, ensureDir, formatBytes, formatDuration, PROJECT_ROOT } from './lib/fsutil.mjs';
+import { parse4kToken, resolveVideoOutputPath, resolveExportReportPath, encodeReportFileName, outputResolution, h264LevelNumber, h264LevelLabel, VIDEO_FILTER_4K } from './lib/export-options.mjs';
 
 const HELP = [
   '用法：node tools/export-film.mjs [选项]',
   '',
-  '一键输出 out/pelican-test-1080p.mp4；可分段导出到 --from/--to 指定的时间范围。',
+  '一键输出 out/pelican-test-1080p.mp4；加 -4k 输出 out/pelican-test-4k.mp4；可分段导出到 --from/--to 指定的时间范围。',
   '',
   '阶段开关：',
   '  --skip-audio          跳过音轨渲染；已有有效 WAV 仍会混流，没有则输出无声成片',
@@ -37,10 +38,17 @@ const HELP = [
   '  --retries <n>         逐帧失败重试次数（默认 2）',
   '  --timeout <毫秒>      播放页就绪超时（默认 60000）',
   '',
+  '4K 上采样（仅编码阶段；源帧仍为既有 1920×1080 PNG，不重渲）：',
+  '  -4k, -4K, --4k, --4K  ffmpeg 用 lanczos 把每帧放大到 3840×2160 后编码',
+  '                        默认输出 out/pelican-test-4k.mp4 与 out/export-report-4k.json（不覆盖 1080p 报告）',
+  '                        保留 BT.709 / limited TV / yuv420p；H.264 High@L5.2（fps > 30）或 L5.1（fps ≤ 30）',
+  '                        --4k=true / --4k=1 等价；--4k=false / --4k=0 关闭；上采样不增加原生细节，体积与耗时可能上升',
+  '',
   '路径与工具：',
   '  --frames <目录>       PNG 帧目录（默认 .artifacts/frames/<fps>fps）',
   '  --audio-out <wav>     音轨输出（默认 .artifacts/audio/pelican-soundtrack.wav）',
-  '  --out <文件.mp4>      成片输出（默认 out/pelican-test-1080p.mp4）',
+  '  --out <文件.mp4>      成片输出（默认 out/pelican-test-1080p.mp4；加 -4k 默认 out/pelican-test-4k.mp4；显式 --out 优先）',
+  '  --report <json>       导出报告（默认 <输出目录>/export-report.json；加 -4k 默认 export-report-4k.json）',
   '  --base-url <地址>     复用已启动的静态服务器（传给逐帧阶段）',
   '  --page <路径>         取帧页面（默认 index.html）',
   '  --chrome <路径>       Chrome 可执行文件',
@@ -50,7 +58,9 @@ const HELP = [
   '  --help                显示本说明',
   '',
   '示例：node tools/export-film.mjs --fps 60 --workers 4',
-  '      node tools/export-film.mjs --skip-frames（沿用已有 PNG 重新编码）'
+  '      node tools/export-film.mjs --skip-frames（沿用已有 PNG 重新编码）',
+  '      node tools/export-film.mjs -4k --skip-frames（沿用已有 1920×1080 PNG，仅编码 4K 上采样成片）',
+  '      npm run export -- -4k'
 ].join('\n');
 
 function parseIntStrict(value, name, { min = -Infinity, max = Infinity } = {}) {
@@ -67,15 +77,17 @@ function parseNumberStrict(value, name) {
   return number;
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const options = {
-    fps: 60, from: 0, to: DURATION, workers: null, framesDir: null, out: null, audioOut: null,
+    fps: 60, from: 0, to: DURATION, workers: null, framesDir: null, out: null, report: null, audioOut: null, is4k: false,
     skipAudio: false, noAudio: false, skipFrames: false, skipEncode: false,
     forceAudio: false, forceFrames: false, force: false,
     crf: 16, preset: 'medium', audioBitrate: '256k', method: 'canvas', retries: 2, timeoutMs: null,
     baseUrl: null, page: null, chrome: null, ffmpeg: null, ffprobe: null, quiet: false, help: false
   };
   for (let i = 0; i < argv.length; i += 1) {
+    const fourK = parse4kToken(argv[i]);
+    if (fourK !== undefined) { options.is4k = fourK; continue; }
     let arg = argv[i];
     let inline = null;
     if (arg.startsWith('--') && arg.includes('=')) {
@@ -95,6 +107,7 @@ function parseArgs(argv) {
     else if (arg === '--workers') options.workers = parseIntStrict(value(), '--workers', { min: 1, max: 16 });
     else if (arg === '--frames') options.framesDir = path.resolve(process.cwd(), value());
     else if (arg === '--out') options.out = path.resolve(process.cwd(), value());
+    else if (arg === '--report') options.report = path.resolve(process.cwd(), value());
     else if (arg === '--audio-out') options.audioOut = path.resolve(process.cwd(), value());
     else if (arg === '--skip-audio') options.skipAudio = true;
     else if (arg === '--no-audio') options.noAudio = true;
@@ -163,9 +176,14 @@ function describeAudio(info) {
 
 export async function exportFilm(options) {
   quietMode = options.quiet;
+  const is4k = Boolean(options.is4k);
+  const outputSize = outputResolution(is4k);
+  const levelNumber = h264LevelNumber({ is4k, fps: options.fps });
+  const upscaleFilter = is4k ? VIDEO_FILTER_4K : null;
   const range = computeFrameRange({ fps: options.fps, from: options.from, to: options.to });
   const framesDir = options.framesDir || path.join(PROJECT_ROOT, '.artifacts', 'frames', options.fps + 'fps');
-  const videoOut = options.out || path.join(PROJECT_ROOT, 'out', 'pelican-test-1080p.mp4');
+  const videoOut = resolveVideoOutputPath({ is4k, out: options.out });
+  const reportPath = resolveExportReportPath({ is4k, report: options.report, videoOut });
   const audioOut = options.audioOut || path.join(PROJECT_ROOT, '.artifacts', 'audio', 'pelican-soundtrack.wav');
   const forceAudio = options.force || options.forceAudio;
   const forceFrames = options.force || options.forceFrames;
@@ -173,12 +191,16 @@ export async function exportFilm(options) {
   const report = {
     tool: 'pelican-export-film', version: 1, startedAt: new Date().toISOString(),
     fps: range.fps, from: range.clampedFrom, to: range.clampedTo, startIndex: range.iStart, endIndex: range.iEnd, frameCount: range.frameCount,
-    paths: { framesDir, audio: audioOut, video: videoOut }, stages: {}, warnings: []
+    is4k, outputWidth: outputSize.width, outputHeight: outputSize.height, upscaleFilter,
+    h264Profile: 'High', h264Level: levelNumber,
+    paths: { framesDir, audio: audioOut, video: videoOut, report: reportPath }, stages: {}, warnings: []
   };
   const warn = (message) => { report.warnings.push(message); log('提示：' + message); };
   console.log('──────────────── 鹈鹕测试 · 离线成片编排 ────────────────');
   log('范围：' + range.startTime.toFixed(3) + '–' + range.endTime.toFixed(3) + ' s · ' + range.fps + ' fps · ' + range.frameCount + ' 帧（#' + range.iStart + '–#' + (range.iEnd - 1) + '）');
   log('输出：' + videoOut);
+  if (is4k) log('4K 上采样：' + outputSize.width + '×' + outputSize.height + ' · H.264 High@L' + h264LevelLabel(levelNumber) + ' · 滤镜 ' + VIDEO_FILTER_4K + '（仅编码阶段；源帧仍为 1920×1080 PNG）');
+  log('报告：' + reportPath);
   if (range.clamped) warn('时间范围超出 0–143 s，已截断为 ' + range.clampedFrom + '–' + range.clampedTo + ' s。');
   await ensureDir(framesDir);
   await ensureDir(path.dirname(videoOut));
@@ -234,6 +256,7 @@ export async function exportFilm(options) {
 
   /* ---------- 阶段 2：逐帧 ---------- */
   console.log('\n[阶段 2/3] 逐帧渲染');
+  if (is4k && !options.skipFrames) log('4K 模式不改变逐帧阶段：仍校验并复用 1920×1080 PNG 帧。');
   if (options.skipFrames) {
     const scan = await scanFrames(framesDir, range.iStart, range.iEnd);
     if (scan.missing.length || scan.invalid.length) {
@@ -303,6 +326,7 @@ export async function exportFilm(options) {
       warn('没有可用音轨，本次编码为无声成片。');
     }
     const args = [path.join('tools', 'render-video.mjs'), '--encode-only', '--fps', String(range.fps), '--from', String(range.from), '--to', String(range.to), '--frames', framesDir, '--out', videoOut, '--crf', String(options.crf), '--preset', options.preset, '--audio-bitrate', options.audioBitrate, '--retries', String(options.retries)];
+    if (is4k) args.push('-4k');
     if (useAudio) args.push('--audio', audioOut); else args.push('--no-audio');
     if (options.quiet) args.push('--quiet');
     if (options.ffmpeg) args.push('--ffmpeg', options.ffmpeg);
@@ -314,10 +338,12 @@ export async function exportFilm(options) {
       throw new Error('编码阶段失败（退出码 ' + encodeResult.code + '）。');
     }
     const encodeElapsed = Date.now() - encodeStarted;
+    const encodeReportName = encodeReportFileName(is4k);
     try {
-      encodeReport = JSON.parse(await readFile(path.join(framesDir, 'encode-report.json'), 'utf8'));
+      encodeReport = JSON.parse(await readFile(path.join(framesDir, encodeReportName), 'utf8'));
     } catch { encodeReport = null; }
-    if (!encodeReport) throw new Error('编码完成但未找到 encode-report.json，无法复核成片元数据。');
+    if (!encodeReport) throw new Error('编码完成但未找到 ' + encodeReportName + '，无法复核成片元数据。');
+    if (Boolean(encodeReport.is4k) !== is4k) throw new Error('编码报告的 4K 标记与请求不一致：' + encodeReportName);
     if (encodeReport.output !== videoOut) encodeReport.output = videoOut;
     if (encodeReport.problems && encodeReport.problems.length) {
       throw new Error('成片元数据复核未通过：' + encodeReport.problems.join('；'));
@@ -330,9 +356,11 @@ export async function exportFilm(options) {
   const allDone = !options.skipEncode && !options.skipFrames && !options.skipAudio;
   report.status = options.skipEncode ? 'frames-only' : 'complete';
   try {
-    await ensureDir(path.dirname(videoOut));
-    await (await import('node:fs/promises')).writeFile(path.join(path.dirname(videoOut), 'export-report.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
-  } catch { /* 报告写入失败不影响成片 */ }
+    await ensureDir(path.dirname(reportPath));
+    await (await import('node:fs/promises')).writeFile(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
+  } catch (error) {
+    console.error('[export-film] 导出报告写入失败：' + (error && error.message || error));
+  }
 
   console.log('\n──────────────── 导出摘要 ────────────────');
   console.log('范围：' + range.startTime.toFixed(3) + '–' + range.endTime.toFixed(3) + ' s · ' + range.fps + ' fps · ' + range.frameCount + ' 帧');
@@ -343,12 +371,14 @@ export async function exportFilm(options) {
     const probe = enc.probe || {};
     console.log('编码：完成（' + formatDuration(enc.elapsedMs) + '）');
     console.log('成片：' + videoOut);
-    if (probe.video) console.log('  视频 ' + probe.video.codec + ' / ' + probe.video.width + '×' + probe.video.height + ' / ' + probe.video.pixFmt + ' / ' + probe.video.rFrameRate + ' fps / ' + (probe.video.bitRate ? (probe.video.bitRate / 1e6).toFixed(2) + ' Mbps' : '—'));
+    if (is4k) console.log('  4K 上采样 ' + outputSize.width + '×' + outputSize.height + ' · ' + VIDEO_FILTER_4K + ' · H.264 High@L' + h264LevelLabel(levelNumber));
+    if (probe.video) console.log('  视频 ' + probe.video.codec + ' / ' + (probe.video.profile || '?') + (probe.video.level != null ? '@L' + h264LevelLabel(probe.video.level) : '') + ' / ' + probe.video.width + '×' + probe.video.height + ' / ' + probe.video.pixFmt + ' / ' + probe.video.rFrameRate + ' fps / ' + (probe.video.bitRate ? (probe.video.bitRate / 1e6).toFixed(2) + ' Mbps' : '—'));
     if (probe.audio) console.log('  音频 ' + probe.audio.codec + ' / ' + probe.audio.sampleRate + ' Hz / ' + probe.audio.channels + ' 声道 / ' + (probe.audio.bitRate ? Math.round(probe.audio.bitRate / 1000) + ' kbps' : '—'));
     console.log('  时长 ' + Number(probe.format?.duration || 0).toFixed(3) + ' s · 文件大小 ' + formatBytes(enc.bytes || 0));
   } else {
     console.log('成片：未编码（--skip-encode）');
   }
+  console.log('报告：' + reportPath);
   console.log('总用时：' + formatDuration(report.elapsedMs));
   if (report.warnings.length) console.log('提示：' + report.warnings.join('；'));
   return report;

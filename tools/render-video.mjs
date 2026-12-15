@@ -11,7 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { createStaticServer } from './serve.mjs';
 import { resolveChrome, killChromeSync } from './lib/cdp.mjs';
 import { openFilmSession, buildFilmUrl } from './lib/film.mjs';
-import { resolveFfmpeg, resolveFfprobe, encodeFilm, probeMedia } from './lib/ffmpeg.mjs';
+import { resolveFfmpeg, resolveFfprobe, encodeFilm, probeMedia, validateProbe } from './lib/ffmpeg.mjs';
+import { parse4kToken, resolveVideoOutputPath, encodeReportFileName, outputResolution, h264LevelNumber, h264LevelLabel, VIDEO_FILTER_4K } from './lib/export-options.mjs';
 import { readWavInfo } from './lib/wav.mjs';
 import { framePath, frameFileName, computeFrameRange, frameFileInfo, scanFrames, readManifest, writeManifest, writeFileAtomic, FRAME_WIDTH, FRAME_HEIGHT, DURATION } from './lib/frames.mjs';
 import { ensureDir, computeSourceStamp, formatBytes, formatDuration, PROJECT_ROOT } from './lib/fsutil.mjs';
@@ -22,7 +23,7 @@ const DEFAULT_AUDIO = path.join(PROJECT_ROOT, '.artifacts', 'audio', 'pelican-so
 const HELP = [
   '用法：node tools/render-video.mjs [选项]',
   '',
-  '逐帧渲染根播放页并编码成片；默认 60 fps、全片 0–143 s、输出 out/pelican-test-1080p.mp4。',
+  '逐帧渲染根播放页并编码成片；默认 60 fps、全片 0–143 s、输出 out/pelican-test-1080p.mp4；加 -4k 输出 out/pelican-test-4k.mp4。',
   '',
   '选项：',
   '  --fps <30|60>           帧率（默认 60；接受 1–120 的整数）',
@@ -30,7 +31,14 @@ const HELP = [
   '  --to <秒>               结束时间（不含，默认 143；超过片长按 143 截断）',
   '  --workers <n>           并行无头 Chrome 数量（默认自动，最多 4）',
   '  --frames <目录>         PNG 帧目录（默认 .artifacts/frames/<fps>fps）',
-  '  --out <文件.mp4>        MP4 输出（默认 out/pelican-test-1080p.mp4）',
+  '  --out <文件.mp4>        MP4 输出（默认 out/pelican-test-1080p.mp4；加 4K 时默认 out/pelican-test-4k.mp4；显式 --out 优先）',
+  '',
+  '4K 上采样（仅编码阶段，源 PNG 仍为 1920×1080）：',
+  '  -4k, -4K, --4k, --4K   ffmpeg 用 lanczos 把每帧放大到 3840×2160 后编码；不重渲、不改动 PNG 帧',
+  '  --4k=true / --4k=1      等价的显式取值；--4k=false / --4k=0 关闭',
+  '                          滤镜保留 BT.709 色彩矩阵、limited TV 范围与 yuv420p',
+  '                          H.264 High@L5.2（fps > 30）或 High@L5.1（fps ≤ 30）；1080p 保持 High@L4.2',
+  '                          上采样不产生新的原生细节；码率、编码耗时与体积都会增加',
   '  --audio <wav>           音轨 WAV（默认 .artifacts/audio/pelican-soundtrack.wav）',
   '  --no-audio              忽略音轨，即使 WAV 存在也输出无声视频',
   '  --no-encode             只渲染 PNG 帧，不调用 ffmpeg',
@@ -53,7 +61,10 @@ const HELP = [
   '  --help                  显示本说明',
   '',
   '续跑：默认跳过已有且为 1920×1080 的有效 PNG，只补缺失/损坏的帧；--force 覆盖重渲。',
-  '分段：--from/--to 选择时间范围，帧文件名始终用全局帧序号 frame-<index>.png，可与全片帧目录共用。'
+  '分段：--from/--to 选择时间范围，帧文件名始终用全局帧序号 frame-<index>.png，可与全片帧目录共用。',
+  '4K 只影响编码阶段与默认输出名：encode-report 写入 encode-report-4k.json，不覆盖 1080p 的 encode-report.json。',
+  '示例：node tools/render-video.mjs -4k --encode-only --fps 60',
+  '      node tools/render-video.mjs --encode-only --fps 30 --out out/clip-1080p30.mp4'
 ].join('\n');
 
 function parseIntStrict(value, name, { min = -Infinity, max = Infinity } = {}) {
@@ -70,15 +81,17 @@ function parseNumberStrict(value, name) {
   return number;
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const options = {
     fps: 60, from: 0, to: DURATION, workers: null, framesDir: null, out: null, audio: null, audioExplicit: false,
-    noAudio: false, noEncode: false, encodeOnly: false, force: false, crf: 16, preset: 'medium',
+    noAudio: false, noEncode: false, encodeOnly: false, force: false, is4k: false, crf: 16, preset: 'medium',
     audioBitrate: '256k', gop: null, method: 'canvas', retries: 2, timeoutMs: 60000,
     baseUrl: null, page: 'index.html', chrome: null, ffmpeg: null, ffprobe: null, logFile: null,
     quiet: false, help: false
   };
   for (let i = 0; i < argv.length; i += 1) {
+    const fourK = parse4kToken(argv[i]);
+    if (fourK !== undefined) { options.is4k = fourK; continue; }
     let arg = argv[i];
     let inline = null;
     if (arg.startsWith('--') && arg.includes('=')) {
@@ -170,28 +183,11 @@ async function inspectAudio(options, range, log) {
   return { path: audioPath, info, sampleRate: info.sampleRate };
 }
 
-function validateProbe(probe, { fps, expectedAudio }) {
-  const problems = [];
-  if (!probe.video) problems.push('缺少视频流');
-  else {
-    if (probe.video.codec !== 'h264') problems.push('视频编码不是 h264：' + probe.video.codec);
-    if (probe.video.width !== FRAME_WIDTH || probe.video.height !== FRAME_HEIGHT) problems.push('分辨率不是 1920×1080：' + probe.video.width + '×' + probe.video.height);
-    if (probe.video.pixFmt !== 'yuv420p') problems.push('像素格式不是 yuv420p：' + probe.video.pixFmt);
-    const [num, den] = String(probe.video.rFrameRate || '0/1').split('/').map(Number);
-    const rate = den ? num / den : 0;
-    if (Math.abs(rate - fps) > 0.01) problems.push('帧率不是 ' + fps + '：' + probe.video.rFrameRate);
-  }
-  if (expectedAudio) {
-    if (!probe.audio) problems.push('缺少音频流');
-    else {
-      if (probe.audio.codec !== 'aac') problems.push('音频编码不是 aac：' + probe.audio.codec);
-      if (probe.audio.channels !== 2) problems.push('音频不是双声道：' + probe.audio.channels);
-    }
-  }
-  return problems;
-}
-
 async function encodeStage({ options, range, framesDir, videoOut, log }) {
+  const is4k = Boolean(options.is4k);
+  const outputSize = outputResolution(is4k);
+  const levelNumber = h264LevelNumber({ is4k, fps: range.fps });
+  const upscaleFilter = is4k ? VIDEO_FILTER_4K : null;
   const scan = await scanFrames(framesDir, range.iStart, range.iEnd);
   if (scan.missing.length || scan.invalid.length) {
     const sample = scan.missing.slice(0, 8).map((index) => '#' + index).join('、');
@@ -204,14 +200,14 @@ async function encodeStage({ options, range, framesDir, videoOut, log }) {
   await ensureDir(path.dirname(videoOut));
   const tempOut = videoOut + '.part';
   try { await unlink(tempOut); } catch { /* 无残留临时文件 */ }
-  log.line('开始编码：' + range.frameCount + ' 帧 → ' + videoOut + (audio ? '（含音轨 ' + audio.path + '）' : '（无声）'), { always: true });
+  log.line('开始编码：' + range.frameCount + ' 帧 → ' + videoOut + (audio ? '（含音轨 ' + audio.path + '）' : '（无声）') + (is4k ? ' · 4K 上采样 ' + outputSize.width + '×' + outputSize.height + '（lanczos）' : ''), { always: true });
   let lastPercent = -1;
   let lastAt = 0;
   const started = Date.now();
   await encodeFilm({
     ffmpeg, framesDir, fps: range.fps, startNumber: range.iStart, frameCount: range.frameCount, output: tempOut,
     audioPath: audio ? audio.path : null, audioStart: range.startTime, audioSampleRate: audio ? audio.sampleRate : 48000,
-    crf: options.crf, preset: options.preset, audioBitrate: options.audioBitrate, gop: options.gop,
+    crf: options.crf, preset: options.preset, audioBitrate: options.audioBitrate, gop: options.gop, is4k,
     onProgress: ({ time, done }) => {
       const percent = Math.min(100, Math.floor((time / range.durationSeconds) * 100));
       if (done || percent >= lastPercent + 10 || Date.now() - lastAt > 15000) {
@@ -227,20 +223,22 @@ async function encodeStage({ options, range, framesDir, videoOut, log }) {
   const result = { output: videoOut, bytes, videoSeconds: range.durationSeconds, crf: options.crf, preset: options.preset, audio: audio ? audio.path : null, elapsedMs: Date.now() - started, probe: null, problems: [] };
   if (ffprobe) {
     result.probe = await probeMedia(ffprobe, videoOut);
-    result.problems = validateProbe(result.probe, { fps: range.fps, expectedAudio: Boolean(audio) });
+    result.problems = validateProbe(result.probe, { fps: range.fps, expectedAudio: Boolean(audio), is4k });
   }
   const summary = {
     tool: 'pelican-render-video', kind: 'encode-report', createdAt: new Date().toISOString(),
     output: videoOut, bytes, fps: range.fps, startIndex: range.iStart, endIndex: range.iEnd, frameCount: range.frameCount,
     crf: options.crf, preset: options.preset, audio: audio ? audio.path : null, elapsedMs: result.elapsedMs,
-    probe: result.probe, problems: result.problems
+    is4k, outputWidth: outputSize.width, outputHeight: outputSize.height, upscaleFilter,
+    h264Profile: 'High', h264Level: levelNumber, probe: result.probe, problems: result.problems
   };
-  await writeFile(path.join(framesDir, 'encode-report.json'), JSON.stringify(summary, null, 2) + '\n', 'utf8');
+  await writeFile(path.join(framesDir, encodeReportFileName(is4k)), JSON.stringify(summary, null, 2) + '\n', 'utf8');
   log.line('编码完成：' + videoOut + '（' + formatBytes(bytes) + '，用时 ' + formatDuration(result.elapsedMs) + '）', { always: true });
+  log.line('  输出：' + outputSize.width + '×' + outputSize.height + (is4k ? '（4K 上采样：' + VIDEO_FILTER_4K + '）' : '（源帧分辨率，未上采样）') + ' · 期望 High@L' + h264LevelLabel(levelNumber), { always: true });
   if (result.probe) {
     const v = result.probe.video || {};
     const a = result.probe.audio || null;
-    log.line('  视频：' + v.codec + ' / ' + v.width + '×' + v.height + ' / ' + v.pixFmt + ' / ' + v.rFrameRate + ' fps' + (v.bitRate ? ' / ' + (v.bitRate / 1e6).toFixed(2) + ' Mbps' : ''), { always: true });
+    log.line('  视频：' + v.codec + ' / ' + (v.profile || '?') + (v.level != null ? '@L' + h264LevelLabel(v.level) : '') + ' / ' + v.width + '×' + v.height + ' / ' + v.pixFmt + ' / ' + v.rFrameRate + ' fps' + (v.bitRate ? ' / ' + (v.bitRate / 1e6).toFixed(2) + ' Mbps' : ''), { always: true });
     if (a) log.line('  音频：' + a.codec + ' / ' + a.sampleRate + ' Hz / ' + a.channels + ' 声道' + (a.bitRate ? ' / ' + Math.round(a.bitRate / 1000) + ' kbps' : ''), { always: true });
     log.line('  容器时长：' + Number(result.probe.format?.duration || 0).toFixed(3) + ' s · 文件大小 ' + formatBytes(bytes), { always: true });
   }
@@ -250,14 +248,15 @@ async function encodeStage({ options, range, framesDir, videoOut, log }) {
 
 export async function renderVideo(options) {
   const range = computeFrameRange({ fps: options.fps, from: options.from, to: options.to });
+  const is4k = Boolean(options.is4k);
   const framesDir = options.framesDir || path.join(PROJECT_ROOT, '.artifacts', 'frames', options.fps + 'fps');
-  const videoOut = options.out || path.join(PROJECT_ROOT, 'out', 'pelican-test-1080p.mp4');
+  const videoOut = resolveVideoOutputPath({ is4k, out: options.out });
   const workers = options.workers || defaultWorkers();
   await ensureDir(framesDir);
   await ensureDir(path.dirname(videoOut));
   const log = createLogger({ quiet: options.quiet, logPath: options.logFile || path.join(framesDir, 'render.log') });
   const stamp = new Date().toISOString();
-  log.line('启动：fps=' + range.fps + '，范围 ' + range.startTime.toFixed(3) + '–' + range.endTime.toFixed(3) + ' s，共 ' + range.frameCount + ' 帧（序号 #' + range.iStart + '–#' + (range.iEnd - 1) + '），workers=' + workers + '，method=' + options.method, { always: true });
+  log.line('启动：fps=' + range.fps + '，范围 ' + range.startTime.toFixed(3) + '–' + range.endTime.toFixed(3) + ' s，共 ' + range.frameCount + ' 帧（序号 #' + range.iStart + '–#' + (range.iEnd - 1) + '），workers=' + workers + '，method=' + options.method + (is4k ? '，4K 上采样输出（3840×2160）' : ''), { always: true });
   if (range.clamped) log.line('时间范围超出 0–' + DURATION + ' s，已截断为 ' + range.clampedFrom + '–' + range.clampedTo + ' s。', { always: true });
   log.line('帧目录：' + framesDir, { always: true });
 

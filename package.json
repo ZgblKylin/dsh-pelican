@@ -14,6 +14,8 @@
     "render-audio": "node tools/render-audio.mjs",
     "render-video": "node tools/render-video.mjs",
     "export": "node tools/export-film.mjs",
+    "export:4k": "node tools/export-film.mjs -4k",
+    "test:4k": "node tools/test-4k-export.mjs",
     "qa:sheets": "node tools/qa-sheets.mjs",
     "qa:audio": "node tools/qa-audio.mjs",
     "qa": "node tools/qa-sheets.mjs --all && node tools/qa-audio.mjs"

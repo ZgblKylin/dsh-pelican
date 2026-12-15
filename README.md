@@ -114,13 +114,28 @@ npm run export -- --fps 60 --workers 4
 | --- | --- | --- |
 | 1/3 音轨 | 无头 Chrome 打开 `audio/offline.html`，用 `OfflineAudioContext` 渲染 143 秒整片配乐 | `.artifacts/audio/pelican-soundtrack.wav`（48 kHz、16-bit PCM、立体声）与 `render-report.json` |
 | 2/3 逐帧 | 无头 Chrome 打开播放页的 `capture=1` 模式，逐帧 `setTime(t)` 后取 1920×1080 PNG；`--workers` 个 Chrome 并行 | `.artifacts/frames/<fps>fps/frame-000000.png` 起，以及 `manifest.json` 与 `render.log` |
-| 3/3 编码 | ffmpeg 以 libx264（High、`yuv420p`、BT.709、CRF 16、preset medium、GOP 2 s）编码，混入 AAC 256 kbit/s 的 48 kHz 双声道音轨，并启用 `+faststart` | `out/pelican-test-1080p.mp4` |
+| 3/3 编码 | ffmpeg 以 libx264（High@L4.2、`yuv420p`、BT.709、CRF 16、preset medium、GOP 2 s）编码，混入 AAC 256 kbit/s 的 48 kHz 双声道音轨，并启用 `+faststart`；加 `-4k` 时只在编码阶段用 lanczos 上采样到 3840×2160，并使用 High@L5.2 或 High@L5.1（见下） | `out/pelican-test-1080p.mp4`（加 `-4k` 为 `out/pelican-test-4k.mp4`） |
 
 - `--workers <n>` 指定并行无头 Chrome 数量（`1–16`）；省略时由 `render-video` 按逻辑核数与可用内存自动决定（最多 4）。
 - `--fps` 接受 1–120 的整数，常用 30 或 60（默认 60）；`--from` / `--to`（秒，左闭右开）可导出片段，分段时建议同时给出 `--out`，避免覆盖整片的默认输出。
-- 重复运行默认断点续跑：通过校验的 WAV 与 PNG 帧会复用。`export-film` 会在画面源或帧率与渲染清单不一致时全量重渲；`--force`（等同 `--force-audio --force-frames`）可强制全部重做。另有 `--skip-audio`、`--skip-frames`、`--skip-encode`、`--no-audio`、`--force-audio`、`--force-frames` 等阶段开关，以及 `--crf`、`--preset`、`--audio-bitrate`、`--frames`、`--audio-out`、`--out`、`--method` 等参数；完整列表见 `node tools/export-film.mjs --help`。
+- 重复运行默认断点续跑：通过校验的 WAV 与 PNG 帧会复用。`export-film` 会在画面源或帧率与渲染清单不一致时全量重渲；`--force`（等同 `--force-audio --force-frames`）可强制全部重做。另有 `--skip-audio`、`--skip-frames`、`--skip-encode`、`--no-audio`、`--force-audio`、`--force-frames` 等阶段开关，以及 `--crf`、`--preset`、`--audio-bitrate`、`--frames`、`--audio-out`、`--out`、`--report`、`--method`、`-4k`/`-4K`/`--4k`/`--4K` 等参数；完整列表见 `node tools/export-film.mjs --help`。
 - 音轨阶段约需 **1–3 分钟**。逐帧与编码阶段的耗时取决于机器、并发数与编码参数，无法事先给出固定值；`out/export-report.json` 会记录各阶段的实际耗时。请预留足够的运行时间与磁盘空间（60 fps 的 8580 张 1920×1080 PNG 体积可观）。
 - 中间产物都位于被 `.gitignore` 忽略的 `.artifacts/` 下；`out/` 中的成片与 `export-report.json` 是导出产物。ffmpeg 不可用时，可用 `--skip-encode` 只生成音轨与 PNG 帧。
+
+### 4K 上采样输出
+
+在编码阶段加 `-4k`（也可写 `-4K`、`--4k`、`--4K`，或显式取值 `--4k=true`、`--4k=1`；`--4k=false`、`--4k=0` 关闭）即可输出 4K 版本。上采样只发生在 ffmpeg 压制：输入仍是已渲染或已缓存的 1920×1080 PNG，滤镜为 `scale=3840:2160:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`（3840×2160、lanczos、BT.709 矩阵、limited TV 范围、`yuv420p`），逐帧阶段与源帧都不变，也不会改动 `out/pelican-test-1080p.mp4`。上采样不会产生新的原生细节，4K 成片的码率、体积与编码耗时都会明显大于 1080p。
+
+```powershell
+npm run export -- -4k --workers 4                # 或 npm run export:4k
+node tools/export-film.mjs -4k --skip-frames     # 沿用已有 1920×1080 PNG，只做编码；源码指纹一致的默认续跑同样复用已有帧
+node tools/render-video.mjs -4k --encode-only    # 只用 render-video 对已有完整帧编码
+```
+
+- 默认输出 `out/pelican-test-4k.mp4`，导出报告默认 `out/export-report-4k.json`，不会覆盖 1080p 的 `out/pelican-test-1080p.mp4` 与 `out/export-report.json`。显式 `--out <文件.mp4>` 优先于 4K 默认文件名；`--report <json>` 可指定报告路径，省略时报告写在成片同目录并按 1080p / 4K 使用 `export-report.json` / `export-report-4k.json`。`render-video` 的编码复核清单在 4K 时写入 `encode-report-4k.json`，1080p 保持 `encode-report.json`。
+- H.264 level 按输出与帧率选择：1080p 恒为 High@L4.2；4K 在 fps > 30 时为 High@L5.2（如 4K@60），fps ≤ 30 时为 High@L5.1。编码后的 `ffprobe` 校验项随 4K 切换为 3840×2160、High profile、对应 level、`yuv420p`、帧率、BT.709 / limited TV 色彩标记与 AAC 双声道，任一不通过即失败。
+- `encode-report-4k.json` 与 `export-report-4k.json` 记录 `is4k`、`outputWidth`、`outputHeight`、`upscaleFilter`、`h264Profile`、`h264Level`；`probe.video` 含 `level` 与色彩标记；`export-report-4k.json` 的 `paths.report` 指向报告自身。`-4k --skip-encode` 只完成前面的阶段，不产生 4K 文件；`--no-encode` 不产生成片文件。
+- `npm run test:4k`（`node tools/test-4k-export.mjs`）是纯 Node 的 4K 导出自检：检查默认 / 4K 的 `buildEncodeArgs` 滤镜与 level、4K 开关的所有写法、默认与显式输出 / 报告路径策略，以及 `validateProbe` 的分辨率、level、色彩与音轨判定，不启动 Chrome 或 ffmpeg。在当前 8580 张缓存帧上完整 4K 编码实测 8m 57s（编排总用时 9m 22s），产出 998,094,402 字节（951.9 MiB）、H.264 High@L5.2、55.56 Mbps 的 143.000 s 成片，并通过 ffprobe、全片解码与源帧未改动检查；短段与全片实测见 [docs/qa/4k-export-test.md](docs/qa/4k-export-test.md)。
 
 ### 导出实测
 
@@ -141,10 +156,11 @@ npm run export -- --fps 60 --workers 4
 ```powershell
 npm run render-audio                              # 只渲染音轨（约 1–3 分钟）
 npm run render-video -- --fps 60 --workers 4      # 逐帧 + 编码混流（自动使用已有 WAV；没有 WAV 时输出无声视频）
+npm run export:4k -- --skip-frames               # 复用已有 1920×1080 PNG，仅编码 4K 上采样成片
 ```
 
 - `render-audio` 的常用参数：`--out <wav>`、`--sample-rate <Hz>`（默认 48000）、`--duration <秒>`（短测用，默认 143）、`--report <json>`、`--timeout <毫秒>`（默认 300000）、`--chrome <路径>`、`--base-url <地址>`、`--quiet`。写出后会逐样本自检 PCM、声道、采样率、时长、峰值、RMS 与尾部完整性，任一项失败则以非零状态码退出。
-- `render-video` 默认也是「逐帧 + 编码」；`--no-encode` 只出 PNG 帧，`--encode-only` 复用已有完整帧直接编码，`--no-audio` 输出无声视频，`--force` 忽略已有帧全部重渲。它默认读取 `.artifacts/audio/pelican-soundtrack.wav`，WAV 不存在时只编码无声视频并给出提示。该脚本会校验成片元数据（H.264、1920×1080、`yuv420p`、帧率、AAC 双声道），不通过则报错。
+- `render-video` 默认也是「逐帧 + 编码」；`--no-encode` 只出 PNG 帧，`--encode-only` 复用已有完整帧直接编码，`--no-audio` 输出无声视频，`--force` 忽略已有帧全部重渲。它默认读取 `.artifacts/audio/pelican-soundtrack.wav`，WAV 不存在时只编码无声视频并给出提示。该脚本会校验成片元数据（H.264 High、1920×1080 或 4K 的 3840×2160、与输出匹配的 level（1080p 为 L4.2；4K 且 fps > 30 为 L5.2、fps ≤ 30 为 L5.1）、`yuv420p`、帧率、BT.709 / limited TV 色彩标记、AAC 双声道），不通过则报错。
 - 只跑 `render-video` 时，如果源码有改动，请加 `--force` 清掉旧帧；`export-film` 会比对渲染清单中的源码指纹并自动全量重渲。
 
 ## 5. QA 工具
@@ -188,13 +204,13 @@ npm run render-video -- --fps 60 --workers 4      # 逐帧 + 编码混流（自�
 │  ├─ player/                 播放控制器、音频桥、界面、样式与查询参数解析
 │  └─ preview/                骨架预览页的控制器与界面
 ├─ audio/                     实时/离线程序配乐（engine、score、各乐器、vaporwave、render、wav 等；见 audio/README.md）
-├─ tools/                     serve / validate / capture / render-audio / render-video / export-film / qa-sheets / qa-audio 及 lib
+├─ tools/                     serve / validate / capture / render-audio / render-video / export-film / test-4k-export / qa-sheets / qa-audio 及 lib
 ├─ docs/
 │  ├─ ARCHITECTURE.md         架构与实现细节
 │  ├─ CREDITS.md              参考仓库、许可与第三方组件
 │  ├─ acceptance/             核心骨架预览与调试说明
 │  └─ qa/                     QA 工具输出（运行后生成）
-├─ out/                       成片与导出报告：60fps 1080p pelican-test-1080p.mp4 与 export-report.json
+├─ out/                       成片与导出报告：60fps 1080p pelican-test-1080p.mp4 与 export-report.json；可选的 4K 上采样 pelican-test-4k.mp4 与 export-report-4k.json
 ├─ .artifacts/                被 .gitignore 忽略的本地中间产物（WAV、PNG 帧、日志、截图）
 ├─ reference/meme67-art-history/  只读参考子模块（未复用其中的代码或素材）
 ├─ prompt.txt                 原始创意与制作要求

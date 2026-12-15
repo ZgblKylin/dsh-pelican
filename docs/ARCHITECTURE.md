@@ -189,17 +189,18 @@ zoom(t) = 1 + 0.018 × max(s)
 | `validate.mjs` | 纯 Node 骨架数值验收：确定性、IK、无打滑、`setPoseShiftX`、源码静态扫描与 `drawCoreScene` 绘制冒烟 |
 | `capture.mjs` | 骨架预览页的无头截图与接触表（默认 `/rig-preview.html`） |
 | `render-audio.mjs` | 起临时服务器 → 无头 Chrome 打开 `audio/offline.html` → CDP 取回 PCM 分块 → 写 WAV、自检并写 `render-report.json` |
-| `render-video.mjs` | 逐帧取 PNG（可并行、可续跑、可分段）→ 可选的 ffmpeg 编码混流 → 探针校验 → `encode-report.json` |
-| `export-film.mjs` | 三阶段编排：音轨 → 逐帧 → 编码，检查并复用已有产物，写 `out/export-report.json` |
+| `render-video.mjs` | 逐帧取 PNG（可并行、可续跑、可分段）→ 可选的 ffmpeg 编码混流（`-4k` 时只在编码阶段上采样到 3840×2160）→ 探针校验 → `encode-report.json` / `encode-report-4k.json` |
+| `export-film.mjs` | 三阶段编排：音轨 → 逐帧 → 编码，检查并复用已有产物；写 `out/export-report.json`，加 `-4k` 时写 `out/export-report-4k.json` 并输出 `out/pelican-test-4k.mp4` |
+| `test-4k-export.mjs` | 4K 导出选项的纯 Node 自检：`buildEncodeArgs` 滤镜与 level、4K 开关解析、输出/报告路径、`validateProbe` 规则 |
 | `qa-sheets.mjs` | 通过页面渲染 21 张代表帧、21×5 卷轴格、22×3 过框格、Outro 时刻格，生成接触表与 `qa-report.md/json`、`index.html` |
 | `qa-audio.mjs` | 读取 WAV，检查 PCM 格式、时长、峰值、RMS、非静音与 22 个过框车铃频带能量，写 `audio-report.md/json` |
-| `lib/` | `cdp.mjs`（启动无头 Chrome 与 DevTools 连接）、`film.mjs`（打开 `capture=1` 页面、`setTime` 定帧取图）、`ffmpeg.mjs`（查找与调用 ffmpeg/ffprobe、编码参数）、`frames.mjs`（帧编号与完整性扫描）、`sheets.mjs`、`wav.mjs` 等 |
+| `lib/` | `cdp.mjs`（启动无头 Chrome 与 DevTools 连接）、`film.mjs`（打开 `capture=1` 页面、`setTime` 定帧取图）、`ffmpeg.mjs`（查找与调用 ffmpeg/ffprobe、编码参数、探针校验）、`export-options.mjs`（4K 开关、滤镜、level、输出与报告路径的纯函数）、`frames.mjs`（帧编号与完整性扫描）、`sheets.mjs`、`wav.mjs` 等 |
 
 **逐帧**：`render-video.mjs` 为每个 worker 启动一个无头 Chrome，打开 `index.html?capture=1&playing=0&t=0`，等待 `window.__PELICAN_FILM__.ready`，对每一帧调用 `setTime(frame / fps)`，从页面的 `getTime()` 确认已停在该时刻后取图。缺省取图方式是 `canvas.toDataURL('image/png')`，`--method screenshot` 改用 CDP 截图。帧文件为 `frame-<全局帧序号>.png`（序号补零到 6 位，`t = index / fps`）；已存在且为有效的 1920×1080 PNG 默认复用，`--force` 覆盖；帧目录写 `manifest.json`（含帧率、范围、源指纹、渲染统计）与 `render.log`。
 
-**编码**：`lib/ffmpeg.mjs` 以 `libx264`、`-preset medium`、`-crf 16`、High@4.2、`yuv420p` 与 BT.709 色彩标记编码，GOP 默认 2 秒；有音轨时以 AAC 256 kbit/s、48 kHz、双声道混流，`-movflags +faststart`；编码后用 ffprobe 校验 H.264、1920×1080、`yuv420p`、帧率与 AAC 双声道。任一项不通过即失败。
+**编码**：`lib/ffmpeg.mjs` 以 `libx264`、`-preset medium`、`-crf 16`、High profile、`yuv420p` 与 BT.709 色彩标记编码，GOP 默认 2 秒；有音轨时以 AAC 256 kbit/s、48 kHz、双声道混流，`-movflags +faststart`。1080p 使用 High@L4.2 与滤镜 `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p`；`-4k` 只在编码阶段把滤镜换成 `scale=3840:2160:flags=lanczos:out_color_matrix=bt709:out_range=tv,format=yuv420p`，level 按帧率选择为 High@L5.2（fps > 30）或 High@L5.1（fps ≤ 30），输入仍是 1920×1080 的 PNG 序列。上采样不会增加原生细节，码率、体积与编码耗时随之上升。编码后 ffprobe 校验 H.264 High、与请求匹配的分辨率（1920×1080 或 3840×2160）、对应 level、`yuv420p`、帧率、色彩标记（`tv` / `bt709`，可读取时）与 AAC 双声道；任一项不通过即失败。`probeMedia` 的视频结果包含 `profile`、`level` 与色彩字段。
 
-**编排**：`export-film.mjs` 的 `--skip-audio` / `--skip-frames` / `--skip-encode` / `--no-audio` 等阶段开关见 `--help`。逐帧阶段开始前会比较当前 `computeSourceStamp()` 与帧目录 `manifest.json` 的 `sourceStamp` 和 `fps`：不一致则全量重渲，一致则只补缺失帧；音轨阶段同样校验已有 WAV 的格式、时长与源码时间。最终报告写入成片同目录的 `export-report.json`。
+**编排**：`export-film.mjs` 的 `--skip-audio` / `--skip-frames` / `--skip-encode` / `--no-audio` 等阶段开关见 `--help`。逐帧阶段开始前会比较当前 `computeSourceStamp()` 与帧目录 `manifest.json` 的 `sourceStamp` 和 `fps`：不一致则全量重渲，一致则只补缺失帧；音轨阶段同样校验已有 WAV 的格式、时长与源码时间。`-4k`（`-4K` / `--4k` / `--4K`，可带 `=true|false|1|0`）只影响编码阶段与默认路径：成片默认 `out/pelican-test-4k.mp4`、报告默认 `out/export-report-4k.json`；1080p 默认仍是 `out/pelican-test-1080p.mp4` 与 `out/export-report.json`。显式 `--out` / `--report` 优先，报告默认写在成片同目录。导出与编码报告记录 `is4k`、`outputWidth`、`outputHeight`、`upscaleFilter`、`h264Profile`、`h264Level`，`paths.report` 指向报告文件。4K 的逐帧阶段与 1080p 共用同一套 1920×1080 PNG 缓存，`--skip-frames` 或指纹一致的默认续跑不会重新渲染帧。
 
 **QA 画面**：`qa-sheets.mjs` 也通过 `capture=1` 页面取图，默认写入 `docs/qa/`：`previews/`（21 个版块代表帧）、`scroll/frames/`（每版块 local = 0.15 / 1.5 / 3.0 / 4.5 / 5.85 s 的 21×5 格）、`boundaries/frames/`（`FILM_CUES.bells` 中每个 b 的 b − 0.25、b、b + 0.25 三帧）、`outro/frames/`（展墙与发布会时刻），以及四类 `*-contact-sheet.png/.html`、`qa-report.md/json`、`qa-manifest.json` 与 `index.html`。`--part` 可分批生成，`--reuse` 按画面源指纹复用格文件。
 

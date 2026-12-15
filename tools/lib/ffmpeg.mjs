@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { videoFilterFor, h264LevelNumber, h264LevelLabel, outputResolution } from './export-options.mjs';
 
 function probeBinary(candidate, args = ['-version']) {
   if (!candidate) return false;
@@ -105,7 +106,8 @@ function positiveIntOrNull(value) {
 export function buildEncodeArgs({
   pattern, fps, startNumber, frameCount, audioPath = null, audioStart = 0,
   crf = 16, preset = 'medium', audioBitrate = '256k', audioSampleRate = 48000,
-  gop = null, title = '鹈鹕测试：人类自古以来就痴迷于画鹈鹕骑自行车', output, outputFormat = 'mp4'
+  gop = null, title = '鹈鹕测试：人类自古以来就痴迷于画鹈鹕骑自行车', output, outputFormat = 'mp4',
+  is4k = false
 }) {
   const duration = frameCount / fps;
   const args = ['-hide_banner', '-nostdin', '-y', '-loglevel', 'error'];
@@ -116,9 +118,10 @@ export function buildEncodeArgs({
   }
   args.push('-map', '0:v:0');
   if (audioPath) args.push('-map', '1:a:0');
-  args.push('-c:v', 'libx264', '-preset', String(preset), '-crf', String(crf), '-profile:v', 'high', '-level', '4.2');
+  const levelLabel = h264LevelLabel(h264LevelNumber({ is4k, fps }));
+  args.push('-c:v', 'libx264', '-preset', String(preset), '-crf', String(crf), '-profile:v', 'high', '-level', levelLabel);
   args.push('-pix_fmt', 'yuv420p');
-  args.push('-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p');
+  args.push('-vf', videoFilterFor(is4k));
   args.push('-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv');
   const keyint = gop || Math.max(1, Math.round(fps * 2));
   args.push('-g', String(keyint), '-keyint_min', String(Math.max(1, Math.round(fps))));
@@ -140,12 +143,12 @@ export async function encodeFilm({
   ffmpeg, framesDir, fps, startNumber, frameCount, output,
   audioPath = null, audioStart = 0, audioSampleRate = 48000,
   crf = 16, preset = 'medium', audioBitrate = '256k', gop = null,
-  onProgress = null, timeoutMs = 0
+  onProgress = null, timeoutMs = 0, is4k = false
 }) {
   if (!Number.isInteger(frameCount) || frameCount <= 0) throw new Error('frameCount 必须为正整数');
   const pattern = path.join(framesDir, 'frame-%06d.png').split(path.sep).join('/');
   const args = buildEncodeArgs({
-    pattern, fps, startNumber, frameCount, audioPath, audioStart, crf, preset, audioBitrate, audioSampleRate, gop, output
+    pattern, fps, startNumber, frameCount, audioPath, audioStart, crf, preset, audioBitrate, audioSampleRate, gop, output, is4k
   });
   let pending = '';
   let lastFrame = -1;
@@ -193,8 +196,10 @@ export async function probeMedia(ffprobe, filePath) {
   return {
     format: data.format || null,
     video: video ? {
-      codec: video.codec_name, profile: video.profile || null, width: video.width, height: video.height,
+      codec: video.codec_name, profile: video.profile || null, level: positiveIntOrNull(video.level), width: video.width, height: video.height,
       pixFmt: video.pix_fmt, rFrameRate: video.r_frame_rate, avgFrameRate: video.avg_frame_rate,
+      colorRange: video.color_range || null, colorSpace: video.color_space || null,
+      colorTransfer: video.color_transfer || null, colorPrimaries: video.color_primaries || null,
       nbFrames: positiveIntOrNull(video.nb_frames), duration: Number(video.duration) || null, bitRate: Number(video.bit_rate) || null
     } : null,
     audio: audio ? {
@@ -203,4 +208,34 @@ export async function probeMedia(ffprobe, filePath) {
       duration: Number(audio.duration) || null
     } : null
   };
+}
+
+// 校验 ffprobe 结果：1080p 期望 1920×1080 / High@L4.2；4K 期望 3840×2160 / High@L5.2（fps > 30）或 High@L5.1（fps ≤ 30）。
+// 同时检查色度格式与 BT.709 / limited TV 色彩标记（ffprobe 读取得到时），以及可选的 AAC 双声道音轨。
+export function validateProbe(probe, { fps, expectedAudio, is4k = false }) {
+  const problems = [];
+  const expectedSize = outputResolution(is4k);
+  const expectedLevel = h264LevelNumber({ is4k, fps });
+  if (!probe.video) problems.push('缺少视频流');
+  else {
+    const video = probe.video;
+    if (video.codec !== 'h264') problems.push('视频编码不是 h264：' + video.codec);
+    if (video.profile !== 'High') problems.push('视频 profile 不是 High：' + (video.profile ?? '未知'));
+    if (video.width !== expectedSize.width || video.height !== expectedSize.height) problems.push('分辨率不是 ' + expectedSize.width + '×' + expectedSize.height + '：' + video.width + '×' + video.height);
+    if (video.pixFmt !== 'yuv420p') problems.push('像素格式不是 yuv420p：' + video.pixFmt);
+    const [num, den] = String(video.rFrameRate || '0/1').split('/').map(Number);
+    const rate = den ? num / den : 0;
+    if (Math.abs(rate - fps) > 0.01) problems.push('帧率不是 ' + fps + '：' + video.rFrameRate);
+    if (video.level !== expectedLevel) problems.push('H.264 level 不是 High@L' + h264LevelLabel(expectedLevel) + '（' + expectedLevel + '）：' + (video.level ?? '未知'));
+    if (video.colorRange && video.colorRange !== 'tv') problems.push('色彩范围不是 limited TV（tv）：' + video.colorRange);
+    if (video.colorSpace && video.colorSpace !== 'bt709') problems.push('色彩矩阵不是 bt709：' + video.colorSpace);
+  }
+  if (expectedAudio) {
+    if (!probe.audio) problems.push('缺少音频流');
+    else {
+      if (probe.audio.codec !== 'aac') problems.push('音频编码不是 aac：' + probe.audio.codec);
+      if (probe.audio.channels !== 2) problems.push('音频不是双声道：' + probe.audio.channels);
+    }
+  }
+  return problems;
 }
