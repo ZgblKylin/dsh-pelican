@@ -3,6 +3,8 @@
  * 开场：巨峰压顶的横幅全景，鹈鹕只是山脚小径上一个几乎看不见的小点。
  * bar2（本地 2.0 = CUES.songPush 31.0）：镜头骤然推近到山脚小径，才看清奋力爬坡的它；
  * 推近完成后即为标准构图（锚点 (500,842)、与共享 pose 严格对齐），保持到过框。
+ * 横向卷轴世界：自镜头始终围绕鹈鹕当前的世界位姿 Q=(500-dx, 842)（场景本地坐标，dx=env.scrollDx）缩放，
+ * 全景与近景都随 dx 向左滚动；鹈鹕在任何 local 都居中于屏幕 (500,842)；dx=0 的预览与原构图一致。
  */
 import * as ink from "../kit/ink.js";
 import {
@@ -289,7 +291,8 @@ function drawSongWideBg(g) {
   g.restore();
 
   // 山径：蜿蜒青石路（自左下绕至山脚，托住小小骑者）
-  const pguide = [[-350, 980], [-180, 958], [0, 928], [180, 908], [340, 872], [470, 840], [570, 810], [640, 792], [720, 792], [820, 762], [920, 742], [1040, 730], [1170, 744], [1290, 726], [VIEW_R, 716]];
+  // 卷轴世界里鹈鹕的世界 x 在 local 1.0–2.45 间从约 -90 推进到 340；山径这一段抬平到 y≈842，让小鹈鹕稳稳踏在路上
+  const pguide = [[-350, 892], [-230, 852], [-100, 843], [20, 842], [160, 842], [300, 840], [420, 838], [520, 836], [590, 814], [650, 794], [710, 791], [820, 762], [920, 742], [1040, 730], [1170, 744], [1290, 726], [VIEW_R, 716]];
   const pd = dense(pguide, 12);
   const pw = (u) => 24 + 18 * Math.sin(u * Math.PI * 1.15 + 0.25);
   ribbon(g, pd, pw, "rgba(214,196,158,0.9)");
@@ -321,7 +324,7 @@ function drawSongWideBg(g) {
 /* ============================== 标题卡 ============================== */
 
 function drawSongTitle(ctx) {
-  const x = 40, y = 34, w = 510, h = 152;
+  const x = 40, y = 34, w = 504, h = 152;
   ctx.save();
   ctx.fillStyle = "rgba(40,54,46,0.18)";
   ctx.beginPath(); ctx.roundRect(x + 4, y + 5, w, h, 7); ctx.fill();
@@ -513,14 +516,15 @@ function drawSongCloseMist(ctx, t) {
 
 function drawSongCloseFx(ctx, pose, t, local, gust2) {
   const gy = pose.groundY;
-  // 后轮尘烟
+  // 后轮尘烟（以后轮轴为基准，随 pose 一起被卷轴平移）
+  const rearX = pose.wheels.rear.hub.x;
   for (let i = 0; i < 4; i++) {
     const ph = ((t * 1.25 + i * 0.27) % 1);
-    const x = 296 - ph * 88 - i * 5, y = gy - 6 - ph * 20 - i * 2;
+    const x = rearX - 58 - ph * 88 - i * 5, y = gy - 6 - ph * 20 - i * 2;
     const r = 8 + ph * 20;
     softPuff(ctx, x, y, r, (1 - ph) * 0.42 * (0.8 + 0.2 * gust2));
   }
-  inkCurl(ctx, 258, 838, 13, 2.2, -1, 1.2, { color: INK_SOFT, width: 2.4, alpha: 0.34, seed: 640 });
+  inkCurl(ctx, rearX - 96, gy - 5, 13, 2.2, -1, 1.2, { color: INK_SOFT, width: 2.4, alpha: 0.34, seed: 640 });
   // 鼻息小卷
   for (let i = 0; i < 2; i++) {
     const ph = ((t * 0.9 + i * 0.5) % 1);
@@ -722,7 +726,7 @@ function drawSongHead(ctx, pose, t, local, mini) {
   // 头顶花青淡染
   const hg = ctx.createLinearGradient(h.center.x - 30, h.center.y - 44, h.center.x + 14, h.center.y + 70);
   hg.addColorStop(0, "rgba(58,96,100,0.32)"); hg.addColorStop(0.6, "rgba(80,120,110,0)"); hg.addColorStop(1, "rgba(120,100,70,0.18)");
-  ctx.fillStyle = hg; ctx.fillRect(490, 210, 240, 240);
+  ctx.fillStyle = hg; ctx.fillRect(h.center.x - 143, h.center.y - 68, 240, 240);
   // 喉囊折纹
   const po = h.pouch;
   for (let i = 0; i < 3; i++) {
@@ -833,7 +837,9 @@ function drawSongWingNear(ctx, pose, t, local, mini) {
   ctx.save(); ctx.clip(path);
   const cov = ctx.createLinearGradient(w.shoulder.x - 30, w.shoulder.y - 20, w.wrist.x + 10, w.wrist.y + 30);
   cov.addColorStop(0, "rgba(120,150,136,0.05)"); cov.addColorStop(0.6, "rgba(120,150,136,0.22)"); cov.addColorStop(1, "rgba(76,118,110,0.46)");
-  ctx.fillStyle = cov; ctx.fillRect(430, 350, 280, 240);
+  let wx0 = Infinity, wy0 = Infinity, wx1 = -Infinity, wy1 = -Infinity;
+  for (const q of w.outline) { wx0 = Math.min(wx0, q[0]); wy0 = Math.min(wy0, q[1]); wx1 = Math.max(wx1, q[0]); wy1 = Math.max(wy1, q[1]); }
+  ctx.fillStyle = cov; ctx.fillRect(wx0 - 24, wy0 - 24, wx1 - wx0 + 48, wy1 - wy0 + 48);
   ctx.strokeStyle = withAlpha(INK_SOFT, 0.58); ctx.lineWidth = 2.0; ctx.lineCap = "round";
   for (let i = 0; i < 4; i++) {
     const bx = w.elbow.x - 6 + i * 8, by = w.elbow.y + 2 + i * 6;
@@ -861,7 +867,11 @@ function drawSongRig(ctx, pose, t, local, mini) {
   // 尾羽
   const tl = pose.tail;
   ctx.save(); ctx.beginPath(); traceSmooth(ctx, tl.outline, true, 0.55); ctx.fillStyle = PAPER_HI; ctx.fill();
-  ctx.save(); ctx.clip(); const tg = ctx.createLinearGradient(340, 430, 250, 430); tg.addColorStop(0, "rgba(60,104,102,0)"); tg.addColorStop(1, "rgba(50,94,98,0.46)"); ctx.fillStyle = tg; ctx.fillRect(238, 380, 130, 110); ctx.restore();
+  ctx.save(); ctx.clip();
+  const tb = tl.base;
+  const tg = ctx.createLinearGradient(tb.x - 10, tb.y - 6, tb.x - 100, tb.y - 6);
+  tg.addColorStop(0, "rgba(60,104,102,0)"); tg.addColorStop(1, "rgba(50,94,98,0.46)");
+  ctx.fillStyle = tg; ctx.fillRect(tb.x - 112, tb.y - 56, 130, 110); ctx.restore();
   ctx.strokeStyle = INK; ctx.lineWidth = 3.8; ctx.lineJoin = "round"; ctx.stroke(); ctx.restore();
   for (const idx of [2, 5, 7, 9]) {
     const tip = tl.outline[idx];
@@ -910,12 +920,12 @@ function drawSongRig(ctx, pose, t, local, mini) {
 function drawSongWideColophon(ctx, alpha) {
   if (alpha <= 0.01) return;
   ctx.save(); ctx.globalAlpha *= alpha;
+  // 卷轴世界中全景只露出世界左段，题款放在主峰右肩上方留白处（随 dx 从右侧滚入，约 local 1.45–2.0 可见）
   const col = "溪山行旅";
-  for (let i = 0; i < col.length; i++) drawText(ctx, col[i], 1276, 148 + i * 38, { size: 32, family: "kai", weight: "bold", color: "#32463f", align: "center", baseline: "middle" });
+  for (let i = 0; i < col.length; i++) drawText(ctx, col[i], 900, 148 + i * 38, { size: 32, family: "kai", weight: "bold", color: "#32463f", align: "center", baseline: "middle" });
   const col2 = "鹈鹕版";
-  for (let i = 0; i < col2.length; i++) drawText(ctx, col2[i], 1234, 160 + i * 31, { size: 25, family: "kai", weight: "bold", color: "#466057", align: "center", baseline: "middle" });
-  ink.seal(ctx, 1252, 312, 40, "行旅", { color: CINNABAR, seed: 91, textColor: "#f8efd9", cols: 1, rows: 2 });
-  // 山脚小提示：一枚小朱印
+  for (let i = 0; i < col2.length; i++) drawText(ctx, col2[i], 858, 160 + i * 31, { size: 25, family: "kai", weight: "bold", color: "#466057", align: "center", baseline: "middle" });
+  ink.seal(ctx, 876, 312, 40, "行旅", { color: CINNABAR, seed: 91, textColor: "#f8efd9", cols: 1, rows: 2 });
   ctx.restore();
 }
 
@@ -931,10 +941,9 @@ function drawSongCaption(ctx, local) {
   ctx.restore();
 }
 
-const BG_WIDE = "s05_song_wide_v3";
+const BG_WIDE = "s05_song_wide_v4";
 const BG_CLOSE = "s05_song_close_v1";
 const WIDE_S = 0.15;
-const ANCHOR_W = { x: 640, y: 792 };
 // 镜头时间表：0–0.44 标准近景（过框缝接）→ 0.44–1.06 快速拉远为巨峰全景 → 保持全景到 2.0
 // → 2.0–2.45 骤然推近 → 2.45 起标准近景直到结束（含过框窗口）。
 const T_OUT0 = 0.44, T_OUT1 = 1.06, T_IN0 = 2.0, T_IN1 = 2.45;
@@ -956,39 +965,44 @@ export default {
     const close = layer(BG_CLOSE, drawSongCloseBg);
     const k = songCamK(local);
     const gust2 = window01(local, 2.34, 4.15, 0.45);
+    // 卷轴世界：舞台已把场景本地坐标平移 dx（屏幕 x = 本地 x + dx），并用 poseShiftX(-dx) 把
+    // 所有 pose 点移到屏幕坐标；因此场景本地坐标里的鹈鹕锚点为 Q=(500-dx, 842)，加 dx 后恰是屏幕中心。
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    const Qx = 500 - dx, Qy = 842;
+    // 标题/题注：进场时随卷轴滑入，滑到屏幕左侧后钉住（不再滑出画外）；离场时在画框扫到前淡出
+    const stickX = dx < 0 ? -dx : 0;
     if (k >= 0.9999) {
       drawLayer(ctx, close);
       drawSongCloseMist(ctx, t);
       drawSongRig(ctx, pose, t, local, false);
       drawSongCloseFx(ctx, pose, t, local, gust2);
-      drawSongCaption(ctx, local);
+      ctx.save(); ctx.translate(stickX, 0); drawSongCaption(ctx, local); ctx.restore();
     } else {
-      const ZC = 1 / WIDE_S;
-      const Z = Math.pow(ZC, k);
-      const A = ANCHOR_W;
-      const fx = A.x + (500 - A.x) * k, fy = A.y + (842 - A.y) * k;
-      // 全景：整幅山水随镜头缩放平移
+      const Z = Math.pow(1 / WIDE_S, k); // 全景 1 → 近景 6.667
+      const rigS = Z * WIDE_S;           // 小鹈鹕与全景保持 0.15 的比例，k→1 时净尺度=1
+      // 巨峰全景：围绕鹈鹕当前的世界锚点 Q 缩放；dx 让全景继续随卷轴向左滚动
       ctx.save();
-      ctx.translate(fx, fy); ctx.scale(Z, Z); ctx.translate(-A.x, -A.y);
-      ctx.drawImage(wide, VIEW_L, 0, VIEW_W, 1000);
+      ctx.translate(Qx, Qy); ctx.scale(Z, Z); ctx.translate(-Qx, -Qy);
+      drawLayer(ctx, wide);
+      if (k < 0.6) softPuff(ctx, Qx - 18, Qy - 2, 9, 0.26 * (1 - k));
       ctx.restore();
-      // 推近后段：高清近景淡入
+      // 推近后段：高清近景淡入（近景是世界层，不缩放、随 dx 原速滚动）
       const ca = smoothstep(0.34, 0.88, k);
       if (ca > 0) drawLayer(ctx, close, ca);
+      // 山脚的小鹈鹕：与全景共用缩放中心 Q，屏幕恒为 (500,842)；k→1 时净尺度=1，与标准 pose 完全一致
+      ctx.save();
+      ctx.translate(Qx, Qy); ctx.scale(rigS, rigS); ctx.translate(-Qx, -Qy);
+      drawSongRig(ctx, pose, t, local, false);
+      ctx.restore();
       // 近景尘烟（随镜头切换淡入淡出）
       const fxA = local >= T_IN0 ? smoothstep(0.88, 0.995, k) : smoothstep(0.9, 0.999, k);
       if (fxA > 0.01) { ctx.save(); ctx.globalAlpha *= fxA; drawSongCloseFx(ctx, pose, t, local, gust2); ctx.restore(); }
-      // 山脚的小鹈鹕：世界坐标随镜头放大；k→1 时净尺度=1、锚点=(500,842)，与标准绘制完全一致
-      ctx.save();
-      ctx.translate(fx, fy); ctx.scale(Z, Z); ctx.translate(-A.x, -A.y);
-      if (k < 0.6) softPuff(ctx, A.x - 18, A.y - 2, 9, 0.26 * (1 - k));
-      ctx.save(); ctx.translate(A.x, A.y); ctx.scale(WIDE_S, WIDE_S); ctx.translate(-500, -842);
-      drawSongRig(ctx, pose, t, local, false);
-      ctx.restore();
-      ctx.restore();
       drawSongWideColophon(ctx, smoothstep(0.7, 0.97, 1 - k));
     }
-    drawSongTitle(ctx);
+    const titleA = 1 - smoothstep(5.68, 5.83, local);
+    if (titleA > 0.001) {
+      ctx.save(); ctx.globalAlpha *= titleA; ctx.translate(stickX, 0); drawSongTitle(ctx); ctx.restore();
+    }
   },
 };
 

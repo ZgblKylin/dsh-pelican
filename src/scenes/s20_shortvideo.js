@@ -757,6 +757,9 @@ function drawLeg20(ctx, pose, side) {
 
 function drawPelican20(ctx, pose, t) {
   const b = pose.bike, h = pose.head, w = pose.wings.near, wf = pose.wings.far;
+  // 卷轴舞台会把 pose 整体平移到屏幕中心；画面里少数写死在本地坐标系的装饰/裁切内阴影
+  // 需要跟随 pose 的位移量 ox（预览时 ox≈0），才能在任意滚动位置都贴着主体。
+  const ox = pose.anchor.x - 500;
 
   // ---- 车速线（主体之后） ----
   ctx.save(); ctx.lineCap = 'round';
@@ -765,7 +768,7 @@ function drawPelican20(ctx, pose, t) {
     const ph = ((t * 2.1 + i * 0.37) % 1 + 1) % 1;
     ctx.globalAlpha = 0.38 * (1 - ph);
     ctx.strokeStyle = i % 2 ? '#ffffff' : '#8ff4ff'; ctx.lineWidth = 4;
-    const x = 238 - ph * 100;
+    const x = pose.anchor.x - 262 - ph * 100;
     ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + len, yy); ctx.stroke();
   }
   ctx.restore();
@@ -885,7 +888,7 @@ function drawPelican20(ctx, pose, t) {
   ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(b.bell.x - 2, b.bell.y - 2.2, 1.9, 0, TAU); ctx.fill();
   ctx.restore();
   // 腕带 / 水壶架小装饰（上管）
-  ctx.save(); ctx.translate(560, 563); ctx.rotate(-0.07);
+  ctx.save(); ctx.translate(b.bb.x + 74, b.bb.y - 207); ctx.rotate(-0.07);
   ctx.fillStyle = C.ink; ctx.beginPath(); roundRectPath(ctx, -15, -6, 30, 15, 4); ctx.fill();
   const bg2 = ctx.createLinearGradient(-12, 0, 12, 0); bg2.addColorStop(0, '#63e5e1'); bg2.addColorStop(1, '#3fa3f3');
   ctx.fillStyle = bg2; ctx.beginPath(); roundRectPath(ctx, -12.5, -3.6, 25, 10, 3); ctx.fill();
@@ -898,13 +901,13 @@ function drawPelican20(ctx, pose, t) {
   // ---- 尾羽 ----
   {
     const tp = tailPath(pose);
-    const tg = ctx.createLinearGradient(340, 400, 270, 460);
+    const tg = ctx.createLinearGradient(340 + ox, 400, 270 + ox, 460);
     tg.addColorStop(0, '#ffffff'); tg.addColorStop(0.55, '#d7ebfc'); tg.addColorStop(1, '#8ec7ed');
     ctx.fillStyle = tg; ctx.fill(tp);
     ctx.save(); ctx.clip(tp);
     ctx.strokeStyle = 'rgba(70,120,170,0.4)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(350 - i * 6, 416 + i * 9); ctx.lineTo(280 - i * 2, 408 + i * 15); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(34,205,197,0.5)'; ctx.beginPath(); ctx.ellipse(282, 438, 18, 30, 0.5, 0, TAU); ctx.fill();
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(350 + ox - i * 6, 416 + i * 9); ctx.lineTo(280 + ox - i * 2, 408 + i * 15); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(34,205,197,0.5)'; ctx.beginPath(); ctx.ellipse(282 + ox, 438, 18, 30, 0.5, 0, TAU); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2.8; ctx.lineJoin = 'round'; ctx.stroke(tp);
   }
@@ -918,7 +921,7 @@ function drawPelican20(ctx, pose, t) {
     // 腰腹冷影
     const belly = ctx.createLinearGradient(0, pose.body.center.y + 6, 0, pose.body.center.y + 104);
     belly.addColorStop(0, 'rgba(140,190,235,0)'); belly.addColorStop(1, 'rgba(110,165,220,0.42)');
-    ctx.fillStyle = belly; ctx.fillRect(300, pose.body.center.y - 10, 330, 140);
+    ctx.fillStyle = belly; ctx.fillRect(300 + ox, pose.body.center.y - 10, 330, 140);
     // 羽弧
     ctx.strokeStyle = 'rgba(80,130,185,0.5)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
     for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(pose.body.center.x + 22 - i * 5, pose.body.center.y + 88 - i * 17, 34 - i * 3, 0.15, 1.45); ctx.stroke(); }
@@ -972,7 +975,7 @@ function drawPelican20(ctx, pose, t) {
     ctx.save(); ctx.clip(hp);
     let sh = ctx.createLinearGradient(h.center.x - 20, h.center.y - 30, h.center.x + 70, h.center.y + 100);
     sh.addColorStop(0, 'rgba(120,175,225,0)'); sh.addColorStop(1, 'rgba(120,175,225,0.42)');
-    ctx.fillStyle = sh; ctx.fillRect(510, 230, 360, 180);
+    ctx.fillStyle = sh; ctx.fillRect(510 + ox, 230, 360, 180);
     // 腮红
     ctx.fillStyle = 'rgba(255,140,150,0.25)'; ctx.beginPath(); ctx.ellipse(h.center.x - 26, h.center.y + 20, 16, 9, -0.2, 0, TAU); ctx.fill();
     ctx.restore();
@@ -985,8 +988,8 @@ function drawPelican20(ctx, pose, t) {
     ctx.fillStyle = pg; ctx.fill(pp);
     ctx.save(); ctx.clip(pp);
     ctx.strokeStyle = 'rgba(190,95,40,0.32)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(684 + i * 14, 318 + i * 5); ctx.quadraticCurveTo(696 + i * 14, 350 + i * 3, 730 + i * 16, 363 + i * 2); ctx.stroke(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.34)'; ctx.beginPath(); ctx.ellipse(712, 323, 40, 10, 0.32, 0, TAU); ctx.fill();
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(684 + ox + i * 14, 318 + i * 5); ctx.quadraticCurveTo(696 + ox + i * 14, 350 + i * 3, 730 + ox + i * 16, 363 + i * 2); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(255,255,255,0.34)'; ctx.beginPath(); ctx.ellipse(712 + ox, 323, 40, 10, 0.32, 0, TAU); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2.8; ctx.stroke(pp);
     // 上下喙
@@ -999,7 +1002,7 @@ function drawPelican20(ctx, pose, t) {
     ubg.addColorStop(0, '#fff7bf'); ubg.addColorStop(0.38, '#ffd36a'); ubg.addColorStop(0.78, '#ff9f4c'); ubg.addColorStop(1, '#ff7759');
     ctx.fillStyle = ubg; ctx.fill(ub);
     ctx.save(); ctx.clip(ub);
-    ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.beginPath(); ctx.moveTo(660, 270); ctx.quadraticCurveTo(744, 278, 846, 314); ctx.lineTo(842, 322); ctx.quadraticCurveTo(744, 288, 660, 281); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.beginPath(); ctx.moveTo(660 + ox, 270); ctx.quadraticCurveTo(744 + ox, 278, 846 + ox, 314); ctx.lineTo(842 + ox, 322); ctx.quadraticCurveTo(744 + ox, 288, 660 + ox, 281); ctx.closePath(); ctx.fill();
     ctx.restore();
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2.8; ctx.lineJoin = 'round'; ctx.stroke(ub);
     ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
@@ -1412,45 +1415,103 @@ function drawPortraitFrame(ctx, env, t) {
   ctx.restore();
 }
 
+// 卷轴模式下两侧黑边底部的一条匀速滚动条：角速度与 296.3px/s 的卷轴镜头一致，
+// 让画框外的固定版式也带有"世界正在向左流动"的动势（纯 local 函数，仍为确定性动画）。
+function drawWingTicker(ctx, local) {
+  const seg = '2020s · 竖屏短视频 · VERTICAL SHORT VIDEO · 瞬映 · 9:16 · 60 FPS · 算法推荐 · 跟拍镜头 · ';
+  ctx.save();
+  ctx.beginPath(); ctx.rect(VX, 940, VW, 54); ctx.clip();
+  ctx.font = '700 14.5px "Microsoft YaHei","SimHei",sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(seg).width;
+  const period = w + 70;
+  const off = (local * 296.3) % period;
+  for (let x = VX + 16 - off; x < 1389 + 20; x += period) {
+    ctx.fillStyle = 'rgba(150,228,255,0.30)'; ctx.fillText(seg, x, 968);
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fillRect(VX, 942, VW, 1); ctx.fillRect(VX, 994, VW, 1);
+  ctx.restore();
+}
+
 // ============================================================
 // 主渲染
 // ============================================================
+// 卷轴进场时的临时标题贴纸（画在竖屏画框上沿）：
+// 进场 wipe 会把左侧黑边上的主标题卡暂时压在旧版块下面，local≈2.6 后主标题完全露出，
+// 这张贴纸随之淡出；仅在滚动世界（env.scrollDx 存在）且本地 0.2–2.7s 出现，预览不受影响。
+function drawEntranceTitle(ctx, local) {
+  const a = smoothstep(0.18, 0.45, local) * (1 - smoothstep(2.05, 2.5, local));
+  if (a <= 0.004) return;
+  ctx.save();
+  ctx.globalAlpha *= a;
+  const cx = 279, y = 106, w = 414, h = 106;
+  ctx.translate(0, (1 - a) * -10);
+  // 深色半透明背板
+  ctx.save();
+  ctx.shadowColor = 'rgba(6,20,44,0.55)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = 'rgba(8,22,44,0.62)';
+  ctx.beginPath(); roundRectPath(ctx, cx - w / 2, y, w, h, 20); ctx.fill();
+  ctx.restore();
+  // 渐变描边
+  const bg = ctx.createLinearGradient(cx - w / 2, y, cx + w / 2, y + h);
+  bg.addColorStop(0, 'rgba(255,107,157,0.92)'); bg.addColorStop(0.45, 'rgba(255,209,102,0.72)'); bg.addColorStop(1, 'rgba(95,225,230,0.92)');
+  ctx.strokeStyle = bg; ctx.lineWidth = 1.8; ctx.beginPath(); roundRectPath(ctx, cx - w / 2, y, w, h, 20); ctx.stroke();
+  drawText(ctx, 'CHAPTER 20 / 21  ·  NOW STREAMING', cx, y + 22, { size: 11.2, weight: '700', family: 'mono', color: '#ff9ec2', align: 'center', letterSpacing: 2 });
+  drawText(ctx, '竖屏短视频', cx, y + 54, { size: 40, weight: '900', family: 'hei', color: '#ffffff', align: 'center', letterSpacing: 2, shadowColor: 'rgba(255,75,155,0.5)', shadowBlur: 14 });
+  drawText(ctx, 'VERTICAL SHORT VIDEO  ·  2020 年代', cx, y + 84, { size: 13.5, weight: '700', family: 'hei', color: '#9af1ff', align: 'center', letterSpacing: 1.4 });
+  ctx.restore();
+}
+
 function draw(ctx, t, env) {
   const start = env.seg && Number.isFinite(env.seg.start) ? env.seg.start : S20_START;
   const local = Number.isFinite(env.local) ? env.local : t - start;
   const progress = clamp01((Number.isFinite(env.local) ? local : t - start) / 6);
   const beatPhase = ((t / 0.5) % 1 + 1) % 1;
   const pose = computePose(t);
+  const inScroll = Number.isFinite(env.scrollDx);
+  const dx = inScroll ? env.scrollDx : 0;
+  // 卷轴世界：屏幕 x = 世界本地 x + dx。把原“本地 3.0”的竖屏版式整体平移 follow=-dx，
+  // 让 9:16 画框、两侧黑边与虚构 App UI 像跟拍摄影机一样固定在屏幕原位；
+  // 竖屏内的街景本身按 local 做多速度视差向左滚动，主体 pose 已由舞台平移到屏幕中心。
+  const follow = -dx;
 
   ctx.save();
   ctx.lineJoin = 'round';
 
-  // 两侧黑边
+  // 两侧黑边版式（固定在屏幕原位）
+  ctx.save(); ctx.translate(follow, 0);
   const wings = getCached('s20_wings_v2', VW, VH, paintWings);
   ctx.drawImage(wings, VX, 0);
   drawLeftWing(ctx, t, local);
   drawRightWing(ctx, t, local);
+  if (inScroll) drawWingTicker(ctx, local);
+  ctx.restore();
 
   // 竖屏内容（严格裁剪到 9:16 圆角框）
   ctx.save();
-  ctx.beginPath(); roundRectPath(ctx, PX, PY, PW, PH, PR); ctx.clip();
+  ctx.translate(follow, 0);
+  ctx.beginPath(); roundRectPath(ctx, PX, PY, PW, PH, PR); ctx.clip();   // 裁切区域固定在设备坐标的屏幕画框上
   ctx.save(); ctx.translate(PX, 0);
   drawVideoBackdrop(ctx, t, local);
   ctx.restore();
-  // 主体使用共享 pose 的世界坐标（锚点 500,842），不在竖屏局部坐标系里平移
-  drawPelican20(ctx, pose, t);
+  // 主体使用共享 pose 的世界本地坐标（pose 已被舞台平移 -dx，落在屏幕中心）；
+  // 临时撤掉 follow 平移，把主体放回世界本地坐标即可，画框裁切不受影响。
+  ctx.save(); ctx.translate(-follow, 0); drawPelican20(ctx, pose, t); ctx.restore();
   ctx.save(); ctx.translate(PX, 0);
   drawPostFx(ctx, t);
   drawFloaters(ctx, local, t);
   drawAppUI(ctx, t, local, progress, beatPhase);
+  if (inScroll && local < 2.9) drawEntranceTitle(ctx, local);
   ctx.restore();
   ctx.restore();
 
-  drawPortraitFrame(ctx, env, t);
+  ctx.save(); ctx.translate(follow, 0); drawPortraitFrame(ctx, env, t); ctx.restore();
 
   // 破屏而出：长喙与喉囊探出 9:16 竖屏，进入右侧黑边（同一 pose、同一画法，仅裁框外）
   ctx.save();
+  ctx.translate(follow, 0);
   ctx.beginPath(); ctx.rect(PX + PW - 1.6, 0, 150, VH); ctx.clip();
+  ctx.translate(-follow, 0);
   drawPelican20(ctx, pose, t);
   ctx.restore();
   ctx.restore();

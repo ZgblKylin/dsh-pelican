@@ -6,6 +6,7 @@
  *   shots/qa/intro.png       序幕 6 个时刻
  *   shots/qa/outro.png       尾声 9 个时刻
  *   shots/qa/overview.png    21 版块本地 2.7s 总览
+ *   shots/qa/scroll_<id>.png 横向卷轴世界下每个版块 5 个时刻（0.15/1.5/3.0/4.5/5.85s）
  * 用法：node tools/qa-sheets.mjs [--only scenes|seams|intro|outro|overview]
  */
 import fs from 'node:fs';
@@ -71,6 +72,15 @@ try {
     for (const era of TL.ERAS) {
       const shots = [0.8, 2.6, 3.2, 5.0].map(l => ({ type: 'preview', id: era.id, local: l, label: era.n + ' ' + era.zh + ' · 本地 ' + l.toFixed(1) + 's' }));
       await makeSheet('scene_' + era.id, shots, 2);
+    }
+  }
+  if (!only || only === 'scroll') {
+    const list = args.eras ? String(args.eras).split(',').map(s => s.trim()).filter(Boolean) : TL.ERAS.map(e => e.id);
+    for (const id of list) {
+      const era = TL.ERAS.find(e => e.id === id || e.id.startsWith(id));
+      if (!era) { console.warn('unknown era', id); continue; }
+      const shots = [0.15, 1.5, 3.0, 4.5, 5.85].map(l => ({ type: 't', t: era.start + l, label: era.n + ' ' + era.zh + ' · 滚动世界 t=' + (era.start + l).toFixed(2) + 's（本地 ' + l + 's）' }));
+      await makeSheet('scroll_' + era.id, shots, 3);
     }
   }
   if (!only || only === 'seams') {

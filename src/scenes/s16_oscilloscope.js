@@ -4,7 +4,7 @@
  * 主体完全以 pose 点列重建为发光示波线稿；bar2 手伸来拧错旋钮 → 扭成旋转李萨如 → 3.0s 拧回复原。
  */
 import * as kit from '../kit/index.js';
-import { computePose, spokeSegments } from '../rig/index.js';
+import { computePose, spokeSegments, getPoseShiftX, setPoseShiftX } from '../rig/index.js';
 import { CUES } from '../beat/timeline.js';
 
 const { TAU, clamp, lerp, smoothstep, seededRandom, hash01, withAlpha, drawText, fillRoundRect, roundRectPath } = kit;
@@ -12,6 +12,7 @@ const { TAU, clamp, lerp, smoothstep, seededRandom, hash01, withAlpha, drawText,
 const LEFT = -388.889, RIGHT = 1388.889, VIEW_W = 1777.778;
 const GREEN = '#39ff14';
 const CR = { cx: 500, cy: 540, r: 431, ring: 462 };
+const CRT_CACHE = { x: CR.cx - 512, y: CR.cy - 512, size: 1024 };
 const KNOB = { x: 1088, y: 596, r: 78, base: -2.35, target: -0.88 };
 
 const gr = (a) => 'rgba(57,255,20,' + a + ')';
@@ -331,6 +332,22 @@ function pnPanel(g, x, y, w, h) {
   roundRectPath(g, x + 5, y + 5, w - 10, h - 10, 9); g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 1.6; g.stroke();
 }
 
+// 标题铭牌单独成层：卷轴模式下固定在屏幕顶部，保证版块推进途中仍清晰可读。
+function drawTitleOverlay(g) {
+  // logo badge: little phosphor CRT mark
+  fillRoundRect(g, 24, 27, 46, 46, 9, 'rgba(6,12,7,0.9)');
+  roundRectPath(g, 24, 27, 46, 46, 9); g.strokeStyle = 'rgba(57,255,20,0.65)'; g.lineWidth = 2; g.stroke();
+  g.save(); g.beginPath(); g.arc(47, 50, 14, 0, TAU); g.strokeStyle = gr(0.9); g.lineWidth = 2; g.stroke();
+  g.beginPath(); for (let i = 0; i <= 22; i++) { const x = 35 + i * 1.1, y = 50 + Math.sin(i * 0.62) * 5.2; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+  g.strokeStyle = gr(0.95); g.lineWidth = 1.8; g.stroke(); g.restore();
+  drawText(g, '示波器矢量图', 86, 67, { size: 50, weight: '700', family: 'hei', color: '#e4ffd8', letterSpacing: 2.5, shadowColor: 'rgba(57,255,20,0.55)', shadowBlur: 16 });
+  drawText(g, 'OSCILLOSCOPE VECTOR', 87, 94, { size: 18.5, weight: '600', family: 'mono', color: '#9be487', letterSpacing: 2.2 });
+  // right group title
+  drawText(g, '1950 年代', 1372, 66, { size: 30, weight: '700', family: 'hei', color: '#e4ffd8', align: 'right', letterSpacing: 2, shadowColor: 'rgba(57,255,20,0.45)', shadowBlur: 12 });
+  label(g, 'DC–20 MHz · 5-INCH CRT · SER. 016', 1372, 94, 15, '#8eab80', { align: 'right', letterSpacing: 1.2 });
+  g.fillStyle = 'rgba(57,255,20,0.35)'; g.fillRect(965, 24, 1.5, 66); g.fillRect(1200, 24, 1.5, 66);
+}
+
 function drawPanelStatic(g) {
   g.save();
   g.translate(-LEFT, 0);
@@ -355,19 +372,6 @@ function drawPanelStatic(g) {
   g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(LEFT, 106, VIEW_W, 3);
   g.fillStyle = 'rgba(190,210,180,0.16)'; g.fillRect(LEFT, 104, VIEW_W, 1.2);
   for (let i = 0; i < 9; i++) screw(g, LEFT + 26 + i * 218, 16, 5.2);
-  // logo badge: little phosphor CRT mark
-  fillRoundRect(g, 24, 27, 46, 46, 9, 'rgba(6,12,7,0.9)');
-  roundRectPath(g, 24, 27, 46, 46, 9); g.strokeStyle = 'rgba(57,255,20,0.65)'; g.lineWidth = 2; g.stroke();
-  g.save(); g.beginPath(); g.arc(47, 50, 14, 0, TAU); g.strokeStyle = gr(0.9); g.lineWidth = 2; g.stroke();
-  g.beginPath(); for (let i = 0; i <= 22; i++) { const x = 35 + i * 1.1, y = 50 + Math.sin(i * 0.62) * 5.2; if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-  g.strokeStyle = gr(0.95); g.lineWidth = 1.8; g.stroke(); g.restore();
-  drawText(g, '示波器矢量图', 86, 67, { size: 50, weight: '700', family: 'hei', color: '#e4ffd8', letterSpacing: 2.5, shadowColor: 'rgba(57,255,20,0.55)', shadowBlur: 16 });
-  drawText(g, 'OSCILLOSCOPE VECTOR', 87, 94, { size: 18.5, weight: '600', family: 'mono', color: '#9be487', letterSpacing: 2.2 });
-  // right group title
-  drawText(g, '1950 年代', 1372, 66, { size: 30, weight: '700', family: 'hei', color: '#e4ffd8', align: 'right', letterSpacing: 2, shadowColor: 'rgba(57,255,20,0.45)', shadowBlur: 12 });
-  label(g, 'DC–20 MHz · 5-INCH CRT · SER. 016', 1372, 94, 15, '#8eab80', { align: 'right', letterSpacing: 1.2 });
-  g.fillStyle = 'rgba(57,255,20,0.35)'; g.fillRect(965, 24, 1.5, 66); g.fillRect(1200, 24, 1.5, 66);
-
   // ---- left panel ----
   pnPanel(g, -372, 122, 388, 846);
   // brand plate
@@ -452,6 +456,12 @@ function drawPanelStatic(g) {
   vent(g, 1002, 892, 350, 3, 11);
   label(g, '50–60 Hz · 110 V · 45 W', 1175, 948, 11, '#66745f', { align: 'center', letterSpacing: 1.2 });
 
+  g.restore();
+}
+
+// CRT 圆屏静态部分（金属外圈、刻度、玻璃底与网格）单独成层，便于卷轴时跟随主角。
+function drawCrtStatic(g) {
+  g.save();
   // ---- CRT surround ring ----
   g.save();
   g.beginPath(); g.arc(CR.cx, CR.cy, CR.ring + 22, 0, TAU); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fill();
@@ -754,9 +764,74 @@ function render(ctx, t, env) {
   const settle = local > snapCue ? Math.exp(-(local - snapCue) * 12) * Math.sin((local - snapCue) * 42) : 0;
   const settleAmp = Math.max(0, settle) * 4.2;
 
-  // 静态面板
-  const panel = kit.getCached('s16_panel_v4', 1778, 1000, (g) => { drawPanelStatic(g); });
+  // 卷轴位移：圆屏组件（玻璃、刻度、荧光线稿）以主角本地位姿为中心，
+  // 仪器外壳、旋钮与左右面板留在世界层，随版块一起向左滚动。
+  const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+  const crtShift = -dx;
+
+  // 静态机身（不含 CRT）
+  const panel = kit.getCached('s16_panel_v5', 1778, 1000, (g) => { drawPanelStatic(g); });
   ctx.drawImage(panel, LEFT, 0, 1778, 1000);
+  // 标题铭牌固定在屏幕顶部，版块推进途中仍清晰可读
+  const titleLayer = kit.getCached('s16_title_v1', 1778, 110, (g) => { g.translate(-LEFT, 0); drawTitleOverlay(g); });
+  ctx.drawImage(titleLayer, LEFT - dx, 0, 1778, 110);
+
+  // 动态旋钮、灯与手（在屏幕圆之外，留在世界层随版块滑动）
+  drawKnob(ctx, -260, 418, 64, -0.7);
+  drawKnob(ctx, -92, 418, 54, 0.5);
+  drawKnob(ctx, -100, 716, 46, 1.15);
+  drawKnob(ctx, 1066, 240, 40, -0.95);
+  drawKnob(ctx, 1203, 240, 40, 0.85);
+  // target knob
+  const turnIn = smoothstep(knobCue, knobCue + 0.16, local);
+  const turnOut = smoothstep(snapCue, snapCue + 0.12, local);
+  const turn = turnIn * (1 - turnOut);
+  const bounce = local > snapCue ? Math.exp(-(local - snapCue) * 13) * Math.sin((local - snapCue) * 44) * 0.085 : 0;
+  const knobAngle = KNOB.base + turn * (KNOB.target - KNOB.base) + bounce;
+  drawKnob(ctx, KNOB.x, KNOB.y, KNOB.r, knobAngle, turn > 0.4);
+  // knob motion arcs while twisting
+  const twist = local > knobCue - 0.02 && local < knobCue + 0.22 ? 1 : (local > snapCue - 0.02 && local < snapCue + 0.16 ? 1 : 0);
+  if (twist) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 2; i++) {
+      ctx.beginPath(); ctx.arc(KNOB.x, KNOB.y, KNOB.r + 20 + i * 13, -1.8 + (i ? 0.4 : 0), -1.1 + (i ? 0.4 : 0));
+      ctx.strokeStyle = 'rgba(255,210,110,0.55)'; ctx.lineWidth = 3; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // X-Y warning lamp
+  ctx.save();
+  if (turn > 0.5) {
+    const rg = ctx.createRadialGradient(1236, 522, 0, 1236, 522, 34);
+    rg.addColorStop(0, 'rgba(255,196,90,0.85)'); rg.addColorStop(0.45, 'rgba(255,160,50,0.35)'); rg.addColorStop(1, 'rgba(255,160,50,0)');
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(1236, 522, 34, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd984'; ctx.beginPath(); ctx.arc(1236, 522, 6.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(16,18,12,0.82)'; ctx.fillRect(1252, 512, 38, 21);
+    drawText(ctx, 'X-Y', 1256, 527, { size: 12.5, family: 'mono', color: '#ffd06a', letterSpacing: 1.5 });
+  }
+  ctx.restore();
+  // power lamp (left panel)
+  ctx.save();
+  const blink = 0.82 + 0.18 * Math.sin(t * 5.2);
+  const pg = ctx.createRadialGradient(-314, 800, 0, -314, 800, 26);
+  pg.addColorStop(0, 'rgba(255,150,60,' + 0.75 * blink + ')'); pg.addColorStop(1, 'rgba(255,150,60,0)');
+  ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(-314, 800, 26, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffb457'; ctx.beginPath(); ctx.arc(-314, 800, 5.6, 0, TAU); ctx.fill();
+  ctx.restore();
+
+  drawHand(ctx, local);
+
+  // CRT 圆屏组件跟随主角（local 3.0 时 dx=0，与原构图重合）
+  ctx.save();
+  ctx.translate(crtShift, 0);
+  const crtStatic = kit.getCached('s16_crt_static_v1', CRT_CACHE.size, CRT_CACHE.size, (g) => { g.translate(-CRT_CACHE.x, -CRT_CACHE.y); drawCrtStatic(g); });
+  ctx.drawImage(crtStatic, CRT_CACHE.x, CRT_CACHE.y, CRT_CACHE.size, CRT_CACHE.size);
+
+  // 圆屏内部是“圆屏局部坐标”：固定刻度与 pose 共用圆心 (500,540)。
+  // 舞台已把 pose 平移 -dx 让其在屏幕上居中，而圆屏也平移了 -dx；二者只能取其一，
+  // 所以这里临时清零 pose 的全局位移，让线稿随圆屏局部坐标一起平移（屏幕仍居中）。
+  const savedPoseShift = getPoseShiftX();
+  setPoseShiftX(0);
 
   // CRT 内动态内容
   ctx.save();
@@ -835,56 +910,14 @@ function render(ctx, t, env) {
 
   drawGlass(ctx, t, m);
   ctx.restore();
-
-  // 动态旋钮、灯与手（在屏幕圆之外）
-  drawKnob(ctx, -260, 418, 64, -0.7);
-  drawKnob(ctx, -92, 418, 54, 0.5);
-  drawKnob(ctx, -100, 716, 46, 1.15);
-  drawKnob(ctx, 1066, 240, 40, -0.95);
-  drawKnob(ctx, 1203, 240, 40, 0.85);
-  // target knob
-  const turnIn = smoothstep(knobCue, knobCue + 0.16, local);
-  const turnOut = smoothstep(snapCue, snapCue + 0.12, local);
-  const turn = turnIn * (1 - turnOut);
-  const bounce = local > snapCue ? Math.exp(-(local - snapCue) * 13) * Math.sin((local - snapCue) * 44) * 0.085 : 0;
-  const knobAngle = KNOB.base + turn * (KNOB.target - KNOB.base) + bounce;
-  drawKnob(ctx, KNOB.x, KNOB.y, KNOB.r, knobAngle, turn > 0.4);
-  // knob motion arcs while twisting
-  const twist = local > knobCue - 0.02 && local < knobCue + 0.22 ? 1 : (local > snapCue - 0.02 && local < snapCue + 0.16 ? 1 : 0);
-  if (twist) {
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 2; i++) {
-      ctx.beginPath(); ctx.arc(KNOB.x, KNOB.y, KNOB.r + 20 + i * 13, -1.8 + (i ? 0.4 : 0), -1.1 + (i ? 0.4 : 0));
-      ctx.strokeStyle = 'rgba(255,210,110,0.55)'; ctx.lineWidth = 3; ctx.stroke();
-    }
-    ctx.restore();
-  }
-  // X-Y warning lamp
-  ctx.save();
-  if (turn > 0.5) {
-    const rg = ctx.createRadialGradient(1236, 522, 0, 1236, 522, 34);
-    rg.addColorStop(0, 'rgba(255,196,90,0.85)'); rg.addColorStop(0.45, 'rgba(255,160,50,0.35)'); rg.addColorStop(1, 'rgba(255,160,50,0)');
-    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(1236, 522, 34, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ffd984'; ctx.beginPath(); ctx.arc(1236, 522, 6.2, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(16,18,12,0.82)'; ctx.fillRect(1252, 512, 38, 21);
-    drawText(ctx, 'X-Y', 1256, 527, { size: 12.5, family: 'mono', color: '#ffd06a', letterSpacing: 1.5 });
-  }
   ctx.restore();
-  // power lamp (left panel)
-  ctx.save();
-  const blink = 0.82 + 0.18 * Math.sin(t * 5.2);
-  const pg = ctx.createRadialGradient(-314, 800, 0, -314, 800, 26);
-  pg.addColorStop(0, 'rgba(255,150,60,' + 0.75 * blink + ')'); pg.addColorStop(1, 'rgba(255,150,60,0)');
-  ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(-314, 800, 26, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#ffb457'; ctx.beginPath(); ctx.arc(-314, 800, 5.6, 0, TAU); ctx.fill();
-  ctx.restore();
-
-  drawHand(ctx, local);
+  setPoseShiftX(savedPoseShift);
 
   // 复原瞬间的小电弧/火花
   if (local >= snapCue && local < snapCue + 0.3) {
     const u = (local - snapCue) / 0.3;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(crtShift, 0);
     for (let i = 0; i < 10; i++) {
       const a = hash01(i, 3, 7) * TAU, r1 = 90 + u * 210 + hash01(i, 5) * 60, r2 = r1 + 26 + hash01(i, 9) * 40;
       ctx.strokeStyle = gr((1 - u) * 0.55); ctx.lineWidth = 2.2; ctx.lineCap = 'round';
@@ -896,7 +929,7 @@ function render(ctx, t, env) {
   const seamGlow = Math.max(0, 1 - Math.abs(local) / 0.5) * 0.1 + Math.max(0, 1 - Math.abs(local - 6) / 0.5) * 0.1;
   if (seamGlow > 0.001) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = gr(seamGlow); ctx.beginPath(); ctx.arc(CR.cx, CR.cy, CR.r - 8, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.fillStyle = gr(seamGlow); ctx.beginPath(); ctx.arc(CR.cx + crtShift, CR.cy, CR.r - 8, 0, TAU); ctx.fill(); ctx.restore();
   }
 }
 

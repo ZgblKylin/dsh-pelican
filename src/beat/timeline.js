@@ -22,6 +22,31 @@ export const STAGE_HEIGHT = 1000;
 export const VIEW_LEFT = -3500 / 9;
 export const VIEW_RIGHT = 12500 / 9;
 export const SEAM_SPEED = (VIEW_RIGHT - STAGE_X) / SEAM_HALF;
+/** 横向卷轴世界：每个时代版块宽 = 可见逻辑宽 1777.78，6 秒内镜头匀速推进一个版块宽。 */
+export const PANEL_WIDTH = VIEW_RIGHT - VIEW_LEFT;
+export const SCROLL_SPEED = PANEL_WIDTH / ERA_LEN;
+
+/** 版块 index（0 起）在全局 t 的屏幕横向偏移：屏幕 x = 场景本地 x + dx。local=3s 时 dx=0（整版居中）。 */
+export function panelShiftX(index, t) {
+  const era = ERAS[Math.max(0, Math.min(ERA_COUNT - 1, index))];
+  return SCROLL_SPEED * (3 - (t - era.start));
+}
+
+/** index 版块在全局 t 的本地时间（可为负：进场前）。 */
+export function panelLocal(index, t) { return t - ERAS[index].start; }
+
+/** 世界相机 X（版块 0 起点为世界 0；每个版块宽 PANEL_WIDTH）。 */
+export function cameraWorldX(t) {
+  if (t < INTRO_END) return 0;
+  if (t >= OUTRO_START) return ERA_COUNT * PANEL_WIDTH;
+  const k = Math.min(ERA_COUNT - 1, Math.max(0, Math.floor((t - INTRO_END) / ERA_LEN)));
+  return k * PANEL_WIDTH + SCROLL_SPEED * (t - ERAS[k].start);
+}
+
+/** 第 j 道世界边界（j=0 为版块 1 入口，j=21 为版块 21 出口）在屏幕逻辑坐标的 X。 */
+export function worldBoundaryX(j, t) {
+  return STAGE_X + j * PANEL_WIDTH - cameraWorldX(t);
+}
 
 /** 21 个版块的元数据；顺序即年代顺序。 */
 export const ERAS = [
@@ -154,4 +179,4 @@ export function beatsBetween(t0, t1) {
   return out;
 }
 
-export default { BPM, BEAT, BAR, ERAS, BOUNDARIES, DURATION, SEAM_HALF, segmentAt, infoAt, seamAt, crossingPulse, quantizeTime, eraGlobalTime, beatsBetween };
+export default { BPM, BEAT, BAR, ERAS, BOUNDARIES, DURATION, SEAM_HALF, PANEL_WIDTH, SCROLL_SPEED, segmentAt, infoAt, seamAt, crossingPulse, quantizeTime, eraGlobalTime, beatsBetween, panelShiftX, panelLocal, cameraWorldX, worldBoundaryX };

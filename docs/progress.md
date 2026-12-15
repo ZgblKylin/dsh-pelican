@@ -31,3 +31,13 @@
 - 完整 UI 实测：浏览器实时播放并点击「录制并导出 WebM」录完整片，得到 out/pelican-test-1080p.webm（80,938,458 bytes，VP9+Opus，142.86s，mean −20.0dB/max −1.4dB）。
 - 最终 node tools/test.mjs：ALL CHECKS PASSED (69 个场景预览采样)；node tools/rig-check.mjs 通过；docs/summary.md 记录完成情况、验证数据、修复与限制。
 - 交付前 git add 暂存源代码与文档（未 git commit，留给用户签名提交）。
+## 第 5 轮：横向卷轴镜头重构（用户指正）
+
+- 用户指正：21 个版块应横向拼接，保持鹈鹕居中的情况下版块卷轴式向左推进（镜头向右推进），而不是每版固定显示、鹈鹕与背景相对静止。
+- 舞台重构：21 个版块各占可见逻辑宽 PANEL_WIDTH=1777.78 横向拼接；镜头/鹈鹕以 SCROLL_SPEED=296.3 逻辑px/s 匀速右移（6s 走完一个版面）；每个可见版块先 ctx.translate(dx,0) 绘制世界层（dx=v*(3-local)），同时 rig.setPoseShiftX(-dx) 把 computePose(t) 的所有姿势点平移 -dx，使鹈鹕/车抵消世界位移回到屏幕中心 (500,842)；相邻版块按世界边界屏幕 X 用 ctx.clip() 拼接，边界画框每 6s 经过中心（强拍）。local=3s 时 dx=0，版块整幅居中；进场(0.15s)/退场(5.85s)时相邻版块部分可见、背景滚动。
+- rig.js 新增 setPoseShiftX/getPoseShiftX 与 shiftPoseInPlace（先遇到共享引用重复平移导致车架/车轮错位，改为 WeakSet 去重后正确）。timeline.js 新增 PANEL_WIDTH、SCROLL_SPEED、panelShiftX、panelLocal、cameraWorldX、worldBoundaryX。
+- Intro→版块1：4.55s 起画框从左缘快速入框，Intro 新增居中铅笔鹈鹕（drawHeroOnPage，4.42s 渐显）接上岩画鹈鹕；5.0 起旧 Intro 页随卷轴在左侧退出，8.0s 后续由正常滚动。版块21→Outro：128–131s 展墙预览从右滑入；131.0–131.45s 快速 wipe 完成交接，Outro 内镜头/字幕/末拍保持原设计。
+- 场景适配：多数场景按 pose 绘制即可自动居中滚动（已逐张查看 21 张 shots/qa/scroll_<id>.png）；s05_song 自镜头改为绕当前 pose 锚点 Q=(500-dx,842) 缩放（巨峰全景小鹈鹕居中）、宽景山径按世界位姿抬平、标题钉住滑入；s16_oscilloscope 将 CRT 圆屏/描迹/读数跟随主角，机身旋钮仍随世界滚动，电亮叠加保持重合；s18_chat 将 GIF 气泡置顶跟随主角，窗口/桌面/联系人/消息滚动；s20_shortvideo 将 9:16 版式钉屏跟随主角、街景多视差+两侧滚动 ticker、标题贴纸补位；s21_svg 揭示窗口/扫描线/道路刻度随 pose 居中滚动、编辑器/LAYER 面板混合锚定；s17_pixel 本身已验证卷轴正确（无需改）。
+- 质检：重新生成 21 张 scroll 五时刻表（0.15/1.5/3.0/4.5/5.85）与 22 张新 seam 表（T−0.32/T/T+0.32），人工查看关键及全部修补场景；bar2 cue 表（13.6/37.3/42.6/49.3/55.6/61.6/73.6/79.6/85.6/106.8/115.6/116.6）核对小梗；node tools/test.mjs 在卷轴版下 ALL CHECKS PASSED (69 samples)；rig-check 通过。
+- 成片重渲：清空旧帧，node tools/render.mjs --workers 6 --format jpg --quality 0.95 于 139.3s 渲染 4290 张真 JPEG（2.33GB，验证 FFD8/mjpeg）；node tools/make-film.mjs --crf 16 合成新 MP4（318,411,002 bytes，143.000s，H.264 1920×1080 30fps 4290 帧 + AAC 48k 立体声，bitrate≈17.8Mbps）；抽帧核对 6.5/24.5/30.5/48.5/51.5/89.15/95.0/104.0/108.5/120.5/126.5/131.0/142.5s（shots/final/scroll_*.png）。
+- 浏览器重新实录滚动版 WebM 完成：70,600,805 bytes（VP9 1920×1080 + Opus 48kHz stereo，ffmpeg 解码 142.96s、约 1430 帧、mean −20.0dB/max −1.1dB）；out/pelican-test-1080p.mp4 与 out/pelican-test-1080p.webm 均为滚动版最终产物。

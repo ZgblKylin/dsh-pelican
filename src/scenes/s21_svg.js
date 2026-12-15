@@ -195,7 +195,8 @@ function drawCodePanel(ctx, t, local) {
 // ============================================================
 // 背景缓存：深色网格、标尺、编辑区外壳、右侧面板底、标题卡底
 // ============================================================
-function paintBg21(g) {
+// 世界层背景：深色底 + 冷光 + 暗青坐标网格 + 十字节点 + 标尺 + 画布虚线框（随版块向左滚动）
+function paintWorld21(g) {
   g.save(); g.translate(-VX, 0);
   const base = g.createLinearGradient(0, 0, 0, VH);
   base.addColorStop(0, '#03080f'); base.addColorStop(0.46, '#06131d'); base.addColorStop(1, '#040b13');
@@ -220,11 +221,17 @@ function paintBg21(g) {
     g.strokeStyle = 'rgba(110,220,245,0.28)'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(x - 4, y); g.lineTo(x + 4, y); g.moveTo(x, y - 4); g.lineTo(x, y + 4); g.stroke();
   }
+  // 世界坐标轴标注（每 200 一个，随版块滚动，提示镜头正沿 x 轴向右推进）
+  g.font = '600 10.5px Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  for (let x = -200; x <= 1200; x += 200) {
+    g.fillStyle = 'rgba(120,220,245,0.30)';
+    g.fillText('x ' + (x >= 0 ? '+' : '') + x, x, 986);
+  }
 
   // 顶部标尺
-  g.strokeStyle = 'rgba(100,220,245,0.28)'; g.lineWidth = 1; g.beginPath(); g.moveTo(62, 24); g.lineTo(1389, 24); g.stroke();
+  g.strokeStyle = 'rgba(100,220,245,0.28)'; g.lineWidth = 1; g.beginPath(); g.moveTo(VX, 24); g.lineTo(1389, 24); g.stroke();
   g.font = '10px Consolas, monospace'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-  for (let x = 70; x <= 1388; x += 10) {
+  for (let x = Math.ceil((VX + 8) / 10) * 10; x <= 1388; x += 10) {
     const len = x % 100 === 0 ? 11 : x % 50 === 0 ? 7 : 4;
     g.strokeStyle = x % 100 === 0 ? 'rgba(120,230,250,0.42)' : 'rgba(100,200,230,0.2)';
     g.beginPath(); g.moveTo(x, 0); g.lineTo(x, len); g.stroke();
@@ -237,8 +244,17 @@ function paintBg21(g) {
     g.strokeStyle = y % 100 === 0 ? 'rgba(120,230,250,0.35)' : 'rgba(100,200,230,0.17)';
     g.beginPath(); g.moveTo(1389, y); g.lineTo(1389 - len, y); g.stroke();
   }
+  // 预览画布虚线框（无填充，世界坐标地标）
+  g.strokeStyle = 'rgba(90,220,245,0.2)'; g.lineWidth = 1.2; g.setLineDash([6, 6]);
+  g.strokeRect(240, 222, 638, 686); g.setLineDash([]);
+  g.fillStyle = 'rgba(120,225,245,0.35)'; g.font = '600 10.5px Consolas, monospace'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillText('viewBox="0 0 1000 1000"', 244, 216);
+  g.restore();
+}
 
-  // 编辑器面板底
+// 编辑器面板外壳（卷轴模式下作为屏幕 HUD，固定在屏幕左侧）
+function paintEditor21(g) {
+  g.save(); g.translate(-VX, 0);
   const ep = g.createLinearGradient(VX, 0, 62, 0); ep.addColorStop(0, '#06111b'); ep.addColorStop(0.65, '#071520'); ep.addColorStop(1, '#06111a');
   g.fillStyle = ep; g.fillRect(VX, 0, 451, 1000);
   g.fillStyle = '#081a28'; g.fillRect(VX, 0, 451, 96);
@@ -266,20 +282,17 @@ function paintBg21(g) {
   g.textAlign = 'left'; g.fillStyle = 'rgba(120,170,190,0.5)'; g.fillText('Ln 38, Col 24   Spaces: 2   UTF-8   LF', -368, 986);
   // 滚动条
   g.fillStyle = 'rgba(80,200,230,0.22)'; g.beginPath(); roundRectPath(g, 53, 106, 3.4, 360, 1.7); g.fill();
+  g.restore();
+}
 
-  // 右侧面板底
+// 右侧 LAYERS / LIVE PARAMS 面板外壳（屏幕 HUD）
+function paintSideShells21(g) {
+  g.save(); g.translate(-VX, 0);
   const side = (yy, hh) => {
     g.fillStyle = 'rgba(5,14,23,0.66)'; g.beginPath(); roundRectPath(g, 1114, yy, 252, hh, 9); g.fill();
     g.strokeStyle = 'rgba(86,220,246,0.16)'; g.lineWidth = 1.2; g.stroke();
   };
   side(210, 304); side(532, 258);
-  // 标题卡底
-  g.fillStyle = 'rgba(4,12,20,0.76)'; g.beginPath(); roundRectPath(g, 866, 20, 506, 176, 12); g.fill();
-  g.strokeStyle = 'rgba(90,225,250,0.2)'; g.lineWidth = 1.2; g.stroke();
-  g.fillStyle = 'rgba(88,231,255,0.85)'; g.fillRect(866, 42, 3, 120);
-  // 预览画布虚线角（无填充）
-  g.strokeStyle = 'rgba(90,220,245,0.2)'; g.lineWidth = 1.2; g.setLineDash([6, 6]);
-  g.strokeRect(240, 222, 638, 686); g.setLineDash([]);
   g.restore();
 }
 
@@ -329,6 +342,65 @@ function drawRoad(ctx, t, pose) {
   }
   // 主节点说明
   drawText(ctx, 'anchor (500, 842)', 500, y + 50, { size: 12.2, weight: '600', family: 'mono', color: 'rgba(150,238,252,0.85)', align: 'center', letterSpacing: 0.4 });
+  // 道路透视小刻度（基准线之下的暗网格）
+  ctx.strokeStyle = 'rgba(70,190,220,0.14)'; ctx.lineWidth = 1;
+  const pp = (t * 0.25) % 1;
+  for (let k = 0; k < 12; k++) {
+    const yy = y + 62 + Math.pow((k + pp) / 12, 2) * 130;
+    ctx.beginPath(); ctx.moveTo(x0 + 20, yy); ctx.lineTo(x1 - 20, yy); ctx.stroke();
+  }
+}
+
+// 卷轴世界的矢量基准线：铺满整块世界面板；刻度/编号随版块向左滚动，坐标节点跟随主体当前位姿
+function drawRoadScroll(ctx, t, pose) {
+  const x0 = VX, x1 = 1389, y = 842;
+  // 基线下冷光
+  const gl = ctx.createLinearGradient(0, y - 26, 0, y + 96);
+  gl.addColorStop(0, 'rgba(60,220,255,0)'); gl.addColorStop(0.28, 'rgba(60,220,255,0.13)'); gl.addColorStop(1, 'rgba(60,220,255,0)');
+  ctx.fillStyle = gl; ctx.fillRect(x0, y - 26, x1 - x0, 122);
+  // 主基准线（发光）
+  ctx.save();
+  ctx.shadowColor = '#40e7ff'; ctx.shadowBlur = 18;
+  const lg = ctx.createLinearGradient(x0, 0, x1, 0);
+  lg.addColorStop(0, 'rgba(90,230,255,0)'); lg.addColorStop(0.05, 'rgba(110,236,255,0.72)');
+  lg.addColorStop(0.5, '#c5f9ff'); lg.addColorStop(0.95, 'rgba(110,236,255,0.72)'); lg.addColorStop(1, 'rgba(90,230,255,0)');
+  ctx.strokeStyle = lg; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(70,210,240,0.25)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0 + 30, y + 8); ctx.lineTo(x1 - 30, y + 8); ctx.stroke();
+  ctx.strokeStyle = 'rgba(70,210,240,0.14)'; ctx.beginPath(); ctx.moveTo(x0 + 70, y + 14); ctx.lineTo(x1 - 70, y + 14); ctx.stroke();
+
+  // 随版块滚动的刻度 + 世界坐标编号
+  for (let x = Math.ceil(x0 / 25) * 25; x <= x1; x += 25) {
+    const major = x % 100 === 0;
+    ctx.strokeStyle = major ? 'rgba(120,232,250,0.6)' : 'rgba(100,210,235,0.25)';
+    ctx.lineWidth = major ? 1.5 : 1;
+    ctx.beginPath(); ctx.moveTo(x, y + 1); ctx.lineTo(x, y + (major ? 11 : 5)); ctx.stroke();
+    if (x % 200 === 0) drawText(ctx, String(x), x, y + 29, { size: 11, weight: '500', family: 'mono', color: 'rgba(120,215,235,0.48)', align: 'center' });
+  }
+  // 世界刻度节点（固定在世界坐标，随版块左移）
+  for (let nx = Math.ceil(x0 / 100) * 100; nx <= x1; nx += 100) {
+    ctx.strokeStyle = 'rgba(110,225,245,0.55)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(nx - 4, y); ctx.lineTo(nx + 4, y); ctx.moveTo(nx, y - 4); ctx.lineTo(nx, y + 4); ctx.stroke();
+  }
+  // 跟随主体的坐标节点（后轮 / 锚点 / 前轮 / 喙尖）
+  const nodes = [
+    { x: pose.wheels.rear.hub.x, r: 5.2, core: 1.7 },
+    { x: pose.anchor.x, r: 6.2, core: 2.2, anchor: true },
+    { x: pose.wheels.front.hub.x, r: 5.2, core: 1.7 },
+    { x: pose.head.billTip.x, r: 4.4, core: 1.5 },
+  ];
+  for (const n of nodes) {
+    ctx.save(); ctx.shadowColor = '#4ce8ff'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#071724'; ctx.beginPath(); ctx.arc(n.x, y, n.r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#a9f5ff'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(n.x, y, n.r, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#d8fcff'; ctx.beginPath(); ctx.arc(n.x, y, n.core, 0, TAU); ctx.fill();
+    ctx.restore();
+    if (n.anchor) {
+      ctx.strokeStyle = 'rgba(100,230,250,0.35)'; ctx.lineWidth = 1;
+      ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(n.x, y + 6); ctx.lineTo(n.x, y + 34); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  drawText(ctx, 'anchor (' + Math.round(pose.anchor.x) + ', 842)', pose.anchor.x, y + 50, { size: 12.2, weight: '600', family: 'mono', color: 'rgba(150,238,252,0.85)', align: 'center', letterSpacing: 0.4 });
   // 道路透视小刻度（基准线之下的暗网格）
   ctx.strokeStyle = 'rgba(70,190,220,0.14)'; ctx.lineWidth = 1;
   const pp = (t * 0.25) % 1;
@@ -493,6 +565,9 @@ function spark21(ctx, x, y, r, alpha) {
 
 function drawFinalArt(ctx, pose, t) {
   const b = pose.bike, h = pose.head, w = pose.wings.near, wf = pose.wings.far;
+  // 卷轴舞台把 pose 整体平移到屏幕中心；成稿里少量写死在本地坐标的裁切内阴影/纹路
+  // 用同一位移 ox 跟随主体（预览时 ox≈0），保证滚动到任意位置时细节都贴着鸟身。
+  const ox = pose.anchor.x - 500;
 
   // ---- 地面光池与落影 ----
   ctx.save();
@@ -618,14 +693,14 @@ function drawFinalArt(ctx, pose, t) {
   // ---- 尾羽 ----
   {
     const tp = tailPath(pose);
-    const tg = ctx.createLinearGradient(pose.tail.base.x + 20, pose.tail.base.y - 30, 270, 462);
+    const tg = ctx.createLinearGradient(pose.tail.base.x + 20, pose.tail.base.y - 30, 270 + ox, 462);
     tg.addColorStop(0, '#0c324a'); tg.addColorStop(0.45, '#247d9e'); tg.addColorStop(1, '#bdf3ff');
     ctx.fillStyle = tg; ctx.fill(tp);
     ctx.save(); ctx.clip(tp);
     ctx.strokeStyle = 'rgba(4,22,36,0.55)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(350 - i * 6, 414 + i * 9); ctx.lineTo(280 - i * 2, 406 + i * 15); ctx.stroke(); }
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(350 + ox - i * 6, 414 + i * 9); ctx.lineTo(280 + ox - i * 2, 406 + i * 15); ctx.stroke(); }
     ctx.strokeStyle = 'rgba(225,250,255,0.42)'; ctx.lineWidth = 1.3;
-    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(342 - i * 7, 416 + i * 10); ctx.lineTo(286 - i * 2, 410 + i * 14); ctx.stroke(); }
+    for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(342 + ox - i * 7, 416 + i * 10); ctx.lineTo(286 + ox - i * 2, 410 + i * 14); ctx.stroke(); }
     ctx.restore();
     outline21(ctx, tp, 3.2, 1.3);
   }
@@ -639,7 +714,7 @@ function drawFinalArt(ctx, pose, t) {
     // 腹部冷影
     const belly = ctx.createLinearGradient(0, pose.body.center.y - 10, 0, pose.body.center.y + 106);
     belly.addColorStop(0, 'rgba(8,45,66,0)'); belly.addColorStop(0.55, 'rgba(8,45,66,0.22)'); belly.addColorStop(1, 'rgba(4,25,40,0.62)');
-    ctx.fillStyle = belly; ctx.fillRect(300, pose.body.center.y - 20, 340, 160);
+    ctx.fillStyle = belly; ctx.fillRect(300 + ox, pose.body.center.y - 20, 340, 160);
     // 大块反光（左上）
     let hl = ctx.createRadialGradient(pose.body.center.x - 68, pose.body.center.y - 58, 2, pose.body.center.x - 56, pose.body.center.y - 50, 96);
     hl.addColorStop(0, 'rgba(255,255,255,0.8)'); hl.addColorStop(0.45, 'rgba(255,255,255,0.28)'); hl.addColorStop(1, 'rgba(255,255,255,0)');
@@ -693,7 +768,7 @@ function drawFinalArt(ctx, pose, t) {
     ctx.save(); ctx.clip(hp);
     const hsh = ctx.createLinearGradient(h.center.x - 30, h.center.y - 20, h.center.x + 56, h.center.y + 92);
     hsh.addColorStop(0, 'rgba(6,35,52,0)'); hsh.addColorStop(1, 'rgba(6,35,52,0.45)');
-    ctx.fillStyle = hsh; ctx.fillRect(520, 225, 340, 190);
+    ctx.fillStyle = hsh; ctx.fillRect(520 + ox, 225, 340, 190);
     let hh = ctx.createRadialGradient(h.center.x - 28, h.center.y - 24, 2, h.center.x - 22, h.center.y - 18, 44);
     hh.addColorStop(0, 'rgba(255,255,255,0.55)'); hh.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = hh; ctx.beginPath(); ctx.ellipse(h.center.x - 22, h.center.y - 16, 36, 24, -0.3, 0, TAU); ctx.fill();
@@ -708,12 +783,12 @@ function drawFinalArt(ctx, pose, t) {
     ctx.save(); ctx.clip(pp);
     const psh = ctx.createLinearGradient(0, h.center.y + 14, 0, h.center.y + 106);
     psh.addColorStop(0, 'rgba(255,255,255,0.36)'); psh.addColorStop(0.5, 'rgba(255,255,255,0)'); psh.addColorStop(1, 'rgba(95,45,25,0.34)');
-    ctx.fillStyle = psh; ctx.fillRect(630, 290, 270, 110);
+    ctx.fillStyle = psh; ctx.fillRect(630 + ox, 290, 270, 110);
     ctx.strokeStyle = 'rgba(120,68,32,0.34)'; ctx.lineWidth = 1.7;
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(680 + i * 15, 316 + i * 5); ctx.quadraticCurveTo(694 + i * 15, 348 + i * 3, 728 + i * 16, 362 + i * 2); ctx.stroke(); }
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(680 + ox + i * 15, 316 + i * 5); ctx.quadraticCurveTo(694 + ox + i * 15, 348 + i * 3, 728 + ox + i * 16, 362 + i * 2); ctx.stroke(); }
     ctx.strokeStyle = 'rgba(116,230,255,0.5)'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(700, 362); ctx.quadraticCurveTo(780, 376, 838, 340); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(724, 328, 36, 7.5, 0.35, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(700 + ox, 362); ctx.quadraticCurveTo(780 + ox, 376, 838 + ox, 340); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(724 + ox, 328, 36, 7.5, 0.35, 0, TAU); ctx.fill();
     ctx.restore();
     outline21(ctx, pp, 3.1, 1.25);
 
@@ -728,9 +803,9 @@ function drawFinalArt(ctx, pose, t) {
     ubg.addColorStop(0, '#fff7d8'); ubg.addColorStop(0.32, '#ffdf9c'); ubg.addColorStop(0.68, '#f4b56c'); ubg.addColorStop(1, '#d68b4f');
     ctx.fillStyle = ubg; ctx.fill(ub);
     ctx.save(); ctx.clip(ub);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(660, 271); ctx.quadraticCurveTo(744, 279, 846, 314); ctx.lineTo(842, 320); ctx.quadraticCurveTo(744, 288, 660, 280); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.beginPath(); ctx.moveTo(660 + ox, 271); ctx.quadraticCurveTo(744 + ox, 279, 846 + ox, 314); ctx.lineTo(842 + ox, 320); ctx.quadraticCurveTo(744 + ox, 288, 660 + ox, 280); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(110,60,30,0.3)'; ctx.lineWidth = 1.3;
-    ctx.beginPath(); ctx.moveTo(662, 281); ctx.quadraticCurveTo(744, 298, 840, 329); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(662 + ox, 281); ctx.quadraticCurveTo(744 + ox, 298, 840 + ox, 329); ctx.stroke();
     ctx.restore();
     ctx.strokeStyle = P.ink; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke(ub);
     ctx.strokeStyle = 'rgba(255,255,255,0.62)'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
@@ -915,13 +990,15 @@ function drawWireframe(ctx, pose, t, alpha) {
 // ============================================================
 // 浮动坐标标注 + 右侧面板 + 标题
 // ============================================================
-function drawAnnotations(ctx, t, local, pose, inkP) {
+function drawAnnotations(ctx, t, local, pose, inkP, inScroll) {
   const h = pose.head, b = pose.bike;
-  const fade = 1 - 0.3 * smoothstep(4.05, 4.4, local);
+  // 卷轴世界退场时主体标注会先被过框线裁到，故在 4.0–4.3s 提前收尾淡出（预览保持原样）
+  const fade = (1 - 0.3 * smoothstep(4.05, 4.4, local)) * (inScroll ? 1 - smoothstep(3.98, 4.3, local) : 1);
+  if (fade <= 0.004) return;
   ctx.save(); ctx.globalAlpha = fade;
   // 喙尖坐标
   {
-    const tip = h.billTip, tx = 902, ty = 284;
+    const tip = h.billTip, tx = tip.x + 46, ty = tip.y - 46;
     ctx.strokeStyle = 'rgba(110,235,255,0.72)'; ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.arc(tip.x, tip.y, 7, 0, TAU); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(tip.x - 11, tip.y); ctx.lineTo(tip.x + 11, tip.y); ctx.moveTo(tip.x, tip.y - 11); ctx.lineTo(tip.x, tip.y + 11); ctx.stroke();
@@ -934,11 +1011,11 @@ function drawAnnotations(ctx, t, local, pose, inkP) {
     const fh = b.frontHub, rh = b.rearHub;
     ctx.strokeStyle = 'rgba(110,235,255,0.52)'; ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.arc(fh.x, fh.y, 4.4, 0, TAU); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(fh.x + 32, fh.y + 46); ctx.lineTo(732, 878); ctx.lineTo(748, 878); ctx.stroke();
-    drawText(ctx, 'frontHub (' + fh.x.toFixed(0) + ', ' + fh.y.toFixed(0) + ')   r=94', 752, 882, { size: 12, weight: '600', family: 'mono', color: 'rgba(160,242,255,0.88)', letterSpacing: 0.2 });
+    ctx.beginPath(); ctx.moveTo(fh.x + 32, fh.y + 46); ctx.lineTo(fh.x + 82, 878); ctx.lineTo(fh.x + 98, 878); ctx.stroke();
+    drawText(ctx, 'frontHub (' + fh.x.toFixed(0) + ', ' + fh.y.toFixed(0) + ')   r=94', fh.x + 102, 882, { size: 12, weight: '600', family: 'mono', color: 'rgba(160,242,255,0.88)', letterSpacing: 0.2 });
     ctx.beginPath(); ctx.arc(rh.x, rh.y, 4.4, 0, TAU); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(rh.x - 28, rh.y + 46); ctx.lineTo(268, 878); ctx.lineTo(250, 878); ctx.stroke();
-    drawText(ctx, 'rearHub (' + rh.x.toFixed(0) + ', ' + rh.y.toFixed(0) + ')', 246, 882, { size: 12, weight: '600', family: 'mono', color: 'rgba(160,242,255,0.88)', align: 'right', letterSpacing: 0.2 });
+    ctx.beginPath(); ctx.moveTo(rh.x - 28, rh.y + 46); ctx.lineTo(rh.x - 86, 878); ctx.lineTo(rh.x - 104, 878); ctx.stroke();
+    drawText(ctx, 'rearHub (' + rh.x.toFixed(0) + ', ' + rh.y.toFixed(0) + ')', rh.x - 108, 882, { size: 12, weight: '600', family: 'mono', color: 'rgba(160,242,255,0.88)', align: 'right', letterSpacing: 0.2 });
   }
   // 控制点标注
   {
@@ -949,7 +1026,16 @@ function drawAnnotations(ctx, t, local, pose, inkP) {
     ctx.beginPath(); ctx.moveTo(p2[0] + 6, p2[1] - 8); ctx.lineTo(p2[0] + 26, p2[1] - 42); ctx.stroke();
     drawText(ctx, 'C 352 360', p2[0] + 30, p2[1] - 46, { size: 11.2, weight: '500', family: 'mono', color: 'rgba(140,232,252,0.62)' });
   }
-  // 顶部实时参数条
+  ctx.restore();
+}
+
+// 顶部实时参数条：与编辑器同一锚定（进场时随世界滑入，归位后固定）；卷轴模式下在
+// 进场 wipe 尚未让出空位前淡入，并在标题卡向左滚入它的领地前淡出，避免 UI 相互压字。
+function drawTopReadout(ctx, t, pose, inkP, local, inScroll) {
+  const fade = 1 - 0.3 * smoothstep(4.05, 4.4, local);
+  const scrollA = inScroll ? smoothstep(1.72, 1.95, local) * (1 - smoothstep(4.22, 4.42, local)) : 1;
+  if (scrollA <= 0.004) return;
+  ctx.save(); ctx.globalAlpha *= fade * scrollA;
   drawText(ctx, 't = ' + t.toFixed(2) + ' s', 96, 48, { size: 13, weight: '600', family: 'mono', color: 'rgba(140,235,252,0.78)', letterSpacing: 0.6 });
   drawText(ctx, 'frame ' + String(Math.round(t * 30)).padStart(4, '0'), 192, 48, { size: 13, weight: '600', family: 'mono', color: 'rgba(140,235,252,0.6)', letterSpacing: 0.6 });
   drawText(ctx, 'crank ' + ((pose.crankAngle * 180 / Math.PI) % 360).toFixed(1) + '°', 300, 48, { size: 13, weight: '600', family: 'mono', color: 'rgba(140,235,252,0.6)', letterSpacing: 0.6 });
@@ -1013,6 +1099,10 @@ function drawSidePanels(ctx, t, local, pose, inkP) {
 
 function drawTitle21(ctx) {
   ctx.save();
+  // 标题卡底（随标题一起移动）
+  ctx.fillStyle = 'rgba(4,12,20,0.76)'; ctx.beginPath(); roundRectPath(ctx, 866, 20, 506, 176, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(90,225,250,0.2)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = 'rgba(88,231,255,0.85)'; ctx.fillRect(866, 42, 3, 120);
   drawText(ctx, 'FIG. 21 / 21   ·   BENCHMARK PASSED ✓', 1350, 42, { size: 12.8, weight: '700', family: 'mono', color: '#66f0ff', align: 'right', letterSpacing: 1.8 });
   const fg = ctx.createLinearGradient(1000, 46, 1350, 102);
   fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.55, '#e9fbff'); fg.addColorStop(1, '#a9f0ff');
@@ -1033,27 +1123,42 @@ function draw(ctx, t, env) {
   const start = env.seg && Number.isFinite(env.seg.start) ? env.seg.start : S21_START;
   const local = Number.isFinite(env.local) ? env.local : t - start;
   const pose = computePose(t);
+  const inScroll = Number.isFinite(env.scrollDx);
+  const dx = inScroll ? env.scrollDx : 0;
 
   const rawP = clamp01((local - 0.2) / 3.95);
   const inkP = easeInOutQuad(rawP);
-  const front = lerp(238, 886, inkP);
+  // 写出揭示的裁切窗口与扫描线跟随主体当前的本地位姿（预览 anchor.x≈500，等价于原来的 238..886）
+  const anchorX = pose.anchor.x;
+  const front = anchorX + lerp(-262, 386, inkP);
+  const revealLeft = anchorX - 408;
 
   ctx.save();
   ctx.lineJoin = 'round';
 
-  // 1. 深色 IDE 背景（网格 / 标尺 / 编辑器外壳 / 面板底 / 标题卡底）
-  const bg = getCached('s21_bg_v1', VW, VH, paintBg21);
+  // 1. 世界层背景：深色网格 / 标尺 / 画布虚线框（卷轴世界下随版块向左滚动）
+  const bg = getCached('s21_world_v2', VW, VH, paintWorld21);
   ctx.drawImage(bg, VX, 0);
 
-  // 2. 道路基准线
-  drawRoad(ctx, t, pose);
+  // 2. 道路基准线（卷轴世界下铺满整块面板，刻度/编号随世界滚动，坐标节点跟随主体）
+  if (inScroll) drawRoadScroll(ctx, t, pose); else drawRoad(ctx, t, pose);
 
-  // 3. 线框先亮出，再由扫描线"写出"成稿
+  // 3. 编辑器面板 + 逐行源码：进场时随世界从过框线右侧滑入，local 3.0（dx=0）归位后固定为屏幕 HUD
+  const edShift = inScroll ? Math.max(0, -dx) : 0;
+  const edBg = getCached('s21_editor_v2', VW, VH, paintEditor21);
+  ctx.save(); ctx.translate(edShift, 0);
+  ctx.drawImage(edBg, VX, 0);
+  drawCodePanel(ctx, t, local);
+  drawTopReadout(ctx, t, pose, inkP, local, inScroll);
+  ctx.restore();
+
+  // 4. 线框先亮出，再由跟随主体的扫描线"写出"成稿（主体绘在编辑器之上，滚动经过编辑器时永不被遮住）
   const wireFade = 1 - 0.68 * smoothstep(3.55, 4.32, local);
   drawWireframe(ctx, pose, t, 0.94 * wireFade);
 
   if (inkP > 0.0008) {
-    ctx.save(); ctx.beginPath(); ctx.rect(92, 0, Math.max(0, front - 92), VH); ctx.clip();
+    ctx.save();
+    ctx.beginPath(); ctx.rect(revealLeft, 0, Math.max(0, front - revealLeft), VH); ctx.clip();
     drawFinalArt(ctx, pose, t);
     ctx.restore();
   }
@@ -1079,15 +1184,19 @@ function draw(ctx, t, env) {
     ctx.restore();
   }
 
-  // 4. 浮动坐标标注 + 右侧实时面板
-  drawAnnotations(ctx, t, local, pose, inkP);
+  // 5. 跟随主体的浮动坐标标注（世界层）
+  drawAnnotations(ctx, t, local, pose, inkP, inScroll);
+
+  // 6. 屏幕 HUD：右侧 LAYERS & LIVE PARAMS（固定在屏幕原位）
+  ctx.save(); ctx.translate(-dx, 0);
+  const shells = getCached('s21_sides_v2', VW, VH, paintSideShells21);
+  ctx.drawImage(shells, VX, 0);
   drawSidePanels(ctx, t, local, pose, inkP);
+  ctx.restore();
 
-  // 5. 左侧代码逐行写出
-  drawCodePanel(ctx, t, local);
-
-  // 6. 标题卡
-  drawTitle21(ctx);
+  // 7. 标题卡：进场 wipe 期间钉在屏幕右上；镜头越过中点（dx<=0）后随世界向左滚出，始终留在过框线内侧
+  const titleShift = inScroll ? Math.min(0, -dx) : 0;
+  ctx.save(); ctx.translate(titleShift, 0); drawTitle21(ctx); ctx.restore();
 
   ctx.restore();
 }

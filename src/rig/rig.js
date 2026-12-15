@@ -10,6 +10,28 @@
 import { TAU, clamp, lerp, smoothstep } from '../kit/rng.js';
 import { traceSmooth } from '../kit/canvas.js';
 
+let _poseShiftX = 0;
+/** 舞台滚动用：暂时把所有姿势点沿 x 平移（场景在平移后的语境中绘制，鹈鹕因此保持屏幕居中）。 */
+export function setPoseShiftX(x) { _poseShiftX = Number.isFinite(x) ? x : 0; }
+export function getPoseShiftX() { return _poseShiftX; }
+
+function shiftPoseInPlace(value, dx, seen) {
+  if (value === null || typeof value !== 'object') return;
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    if (value.length === 2 && typeof value[0] === 'number' && typeof value[1] === 'number') { value[0] += dx; return; }
+    for (const item of value) shiftPoseInPlace(item, dx, seen);
+    return;
+  }
+  if (typeof value.x === 'number') value.x += dx;
+  for (const k of Object.keys(value)) {
+    if (k === 'x') continue;
+    const v = value[k];
+    if (v && typeof v === 'object') shiftPoseInPlace(v, dx, seen);
+  }
+}
+
 export const RIG = {
   cx: 500, groundY: 842, wheelR: 94, rimR: 82, tireW: 12,
   rearHub: [354, 748], frontHub: [650, 748],
@@ -236,6 +258,7 @@ export function computePose(t) {
       crankTop: S(RIG.bb[0], RIG.bb[1] - RIG.crankLen), crankBottom: S(RIG.bb[0], RIG.bb[1] + RIG.crankLen),
     },
   };
+  if (_poseShiftX) shiftPoseInPlace(pose, _poseShiftX, new WeakSet());
   return pose;
 }
 

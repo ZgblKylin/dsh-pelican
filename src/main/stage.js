@@ -1,6 +1,12 @@
 /**
- * 舞台调度：镜头、Canvas clip() 过框无缝裁剪、21 版块与 Intro/Outro 调度。
+ * 舞台调度：横向卷轴世界 + Canvas clip() 过框裁剪 + 21 版块与 Intro/Outro 调度。
  * renderAt(ctx, t) 对任意 t 都是确定性的纯函数。
+ *
+ * 世界模型：21 个版块各占一个可见宽度 PANEL_WIDTH=1777.78 的横向面板，从左到右拼接。
+ * 镜头（鹈鹕）以 SCROLL_SPEED=PANEL_WIDTH/6 匀速向右推进，版块背景/人物等世界层整体向左滚动；
+ * 鹈鹕与自行车由共享骨架在屏幕中心 (500,842) 重绘：每个版块内通过 setPoseShiftX(-dx) 抵消世界位移，
+ * 因此同一份姿势数据在滚动中的世界层上始终居中。版块边界每 6 秒经过屏幕中心一次（强拍过画框），
+ * 画框左右两侧分别由相邻两个版块按同一全局 t 渲染，再以画框屏幕 X 坐标 clip 拼接。
  */
 import * as TL from '../beat/timeline.js';
 import * as rig from '../rig/index.js';
@@ -58,7 +64,49 @@ function withCamera(ctx, zoom, drawFn) {
   try { drawFn(ctx); } finally { ctx.restore(); }
 }
 
-/** 只渲染一个版块（预览用，不带裁剪与镜头推近）。local 为版块本地时间。 */
+/**
+ * 绘制一个时代版块（世界层整体平移 dx，鹈鹕用 pose 位移抵消以保持屏幕居中），
+ * 并按屏幕逻辑坐标 [x0,x1] 裁剪。local 为该版块在 env 中的本地时间（相邻版块进场前/退场后钳制在 0/6）。
+ */
+function drawEraPanel(g, t, index, dx, x0, x1, local) {
+  if (x1 <= x0) return;
+  const era = TL.ERAS[index];
+  if (!era) return;
+  g.save();
+  g.beginPath(); g.rect(x0, -40, x1 - x0, 1080); g.clip();
+  g.translate(dx, 0);
+  rig.setPoseShiftX(-dx);
+  try {
+    const loc = local === undefined ? Math.max(0, Math.min(6, t - era.start)) : local;
+    const env = makeEnv(t, era, {
+      local: loc, phase: phaseOf('era', loc), progress: clamp01(loc / 6),
+      scrollDx: dx, scroll: { dx, index, tau: t - era.start, speed: TL.SCROLL_SPEED },
+    });
+    sceneFor(era).render(g, t, env);
+  } finally {
+    rig.setPoseShiftX(0);
+    g.restore();
+  }
+}
+
+/** 绘制 Intro / Outro 特殊整屏段落（不参与卷轴平移），按屏幕逻辑坐标 [x0,x1] 裁剪。 */
+function drawSpecial(g, t, id, x0, x1, localOverride = undefined) {
+  if (x1 <= x0) return;
+  const seg = id === 'intro' ? TL.INTRO_META : TL.OUTRO_META;
+  g.save();
+  g.beginPath(); g.rect(x0, -40, x1 - x0, 1080); g.clip();
+  rig.setPoseShiftX(0);
+  try {
+    const local = localOverride === undefined ? t - seg.start : localOverride;
+    const env = makeEnv(t, seg, { local, phase: phaseOf(id, local), progress: clamp01(local / 6) });
+    sceneFor(seg).render(g, t, env);
+  } finally {
+    rig.setPoseShiftX(0);
+    g.restore();
+  }
+}
+
+/** 只渲染一个版块（预览用，不带卷轴滚动、裁剪与镜头推近）。local 为版块本地时间。 */
 export function renderPreview(ctx, sceneId, local = 1.0) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -71,9 +119,10 @@ export function renderPreview(ctx, sceneId, local = 1.0) {
   if (!seg) { ctx.restore(); throw new Error('未知版块: ' + sceneId); }
   const t = seg.start + local;
   const sc = sceneFor(seg);
+  rig.setPoseShiftX(0);
   withCamera(ctx, 1, (g) => {
     const env = makeEnv(t, seg, { preview: true, seam: null, pulse: 0 });
-    sc.render(g, t, env);
+    try { sc.render(g, t, env); } finally { rig.setPoseShiftX(0); }
   });
   ctx.restore();
   return t;
@@ -90,30 +139,54 @@ export function renderAt(ctx, t) {
   ctx.restore();
 
   const zoom = 1 + 0.038 * TL.crossingPulse(t, 0.24);
-  const seam = TL.seamAt(t);
   withCamera(ctx, zoom, (g) => {
-    if (seam) {
-      const sx = seam.x;
-      // 左侧：旧时代
-      g.save();
-      g.beginPath(); g.rect(LOGICAL_LEFT - 20, -20, sx - (LOGICAL_LEFT - 20), 1040); g.clip();
-      const oldSc = sceneFor(seam.old);
-      oldSc.render(g, t, makeEnv(t, seam.old, { seam }));
-      g.restore();
-      // 右侧：新时代
-      g.save();
-      g.beginPath(); g.rect(sx, -20, LOGICAL_RIGHT + 20 - sx, 1040); g.clip();
-      const newSc = sceneFor(seam.new);
-      newSc.render(g, t, makeEnv(t, seam.new, { seam }));
-      g.restore();
-      drawSeamFrame(g, sx, t, seam);
-      if (t > 94.5 && t < 95.8) drawElectrifyOverlay(g, t);
-    } else {
-      const seg = TL.segmentAt(t);
-      const sc = sceneFor(seg);
-      sc.render(g, t, makeEnv(t, seg, { seam: null }));
+    rig.setPoseShiftX(0);
+    const W = LOGICAL_W, v = TL.SCROLL_SPEED;
+    if (t < TL.INTRO_END) {
+      if (t >= TL.INTRO_END - 0.45) {
+        // Intro → 版块 1：强拍前 0.45s 画框从左缘外框入，观者随鹈鹕穿入第 1 版块
+        const xB = TL.STAGE_X + (TL.INTRO_END - t) * TL.SEAM_SPEED;
+        drawSpecial(g, t, 'intro', LOGICAL_LEFT - 20, xB);
+        drawEraPanel(g, t, 0, TL.panelShiftX(0, t), xB, LOGICAL_RIGHT + 20, 0);
+        drawSeamFrame(g, xB, t, { T: TL.INTRO_END, boundary: 0 });
+      } else {
+        drawSpecial(g, t, 'intro', LOGICAL_LEFT - 20, LOGICAL_RIGHT + 20);
+      }
+      return;
     }
+    if (t >= TL.OUTRO_START) {
+      if (t < TL.OUTRO_START + 0.45) {
+        // 最后一拍：s21 的右半版块随画框快速退场，Outro 展墙从右侧进入并完成交接
+        const xB = TL.STAGE_X - (t - TL.OUTRO_START) * TL.SEAM_SPEED;
+        drawEraPanel(g, t, TL.ERA_COUNT - 1, -TL.PANEL_WIDTH / 2, LOGICAL_LEFT - 20, xB, 6);
+        drawSpecial(g, t, 'outro', xB, LOGICAL_RIGHT + 20);
+        drawSeamFrame(g, xB, t, { T: TL.OUTRO_START, boundary: TL.ERA_COUNT });
+      } else {
+        drawSpecial(g, t, 'outro', LOGICAL_LEFT - 20, LOGICAL_RIGHT + 20);
+      }
+      return;
+    }
+    const i = Math.min(TL.ERA_COUNT - 1, Math.max(0, Math.floor((t - TL.INTRO_END) / TL.ERA_LEN)));
+    const era = TL.ERAS[i];
+    const tau = t - era.start;
+    if (tau < 3) {
+      // 镜头刚进入版块 i：左侧旧版块（或 Intro）从屏幕左半退出，右侧新版块 i 填满
+      const xB = TL.STAGE_X - v * tau;
+      if (i === 0) drawSpecial(g, t, 'intro', LOGICAL_LEFT - 20, xB);
+      else drawEraPanel(g, t, i - 1, TL.panelShiftX(i - 1, t), LOGICAL_LEFT - 20, xB, 6);
+      drawEraPanel(g, t, i, TL.panelShiftX(i, t), xB, LOGICAL_RIGHT + 20, clamp01(tau / 6) * 6);
+      drawSeamFrame(g, xB, t, { T: 5 + 6 * i, boundary: i });
+    } else {
+      // 版块 i 即将离开：下一版块（或 Outro）从右侧滑入，画框在 T=5+6(i+1) 抵达中心
+      const xB = TL.STAGE_X + W - v * tau;
+      drawEraPanel(g, t, i, TL.panelShiftX(i, t), LOGICAL_LEFT - 20, xB, clamp01(tau / 6) * 6);
+      if (i === TL.ERA_COUNT - 1) drawSpecial(g, t, 'outro', xB, LOGICAL_RIGHT + 20);
+      else drawEraPanel(g, t, i + 1, TL.panelShiftX(i + 1, t), xB, LOGICAL_RIGHT + 20, 0);
+      drawSeamFrame(g, xB, t, { T: 5 + 6 * (i + 1), boundary: i + 1 });
+    }
+    if (t > 94.5 && t < 95.8) { rig.setPoseShiftX(0); drawElectrifyOverlay(g, t); }
   });
+  rig.setPoseShiftX(0);
 }
 
 export default { renderAt, renderPreview, loadScenes, SCENES, SCENE_IDS, MISSING };

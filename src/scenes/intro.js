@@ -341,6 +341,19 @@ function drawSubtitles(ctx, t) {
   }
 }
 
+
+// ---------- 从图一里骑出来的鹈鹕（承接 Intro → 第 1 版块的过框；居中、共享 pose） ----------
+function drawHeroOnPage(ctx, t) {
+  const a = smoothstep(4.42, 4.72, t);
+  if (a <= 0.002 || t > 8.1) return;
+  ctx.save(); ctx.globalAlpha *= a;
+  const pose = computePose(t);
+  ctx.fillStyle = 'rgba(70,55,35,0.11)';
+  ctx.beginPath(); ctx.ellipse(pose.anchor.x + 4, pose.anchor.y + 6, 238, 12, 0, 0, TAU); ctx.fill();
+  drawGraphiteRig(ctx, pose);
+  ctx.restore();
+}
+
 export default {
   id: 'intro',
   render(ctx, t, env) {
@@ -348,6 +361,7 @@ export default {
     ctx.save();
     drawPaperStage(ctx, tt);
     drawSketchPanel(ctx, tt);
+    drawHeroOnPage(ctx, tt);
     drawSubtitles(ctx, tt);
     // 右下角小字（摹本授权玩笑？保持一本正经）
     if (tt > 2.2) {
