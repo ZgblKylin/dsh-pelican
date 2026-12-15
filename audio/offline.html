@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《鹈鹕测试》程序配乐 · 离线渲染</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: #101713; color: #ece4d2; }
+    body { font-family: "Palatino Linotype", Palatino, Georgia, "Songti SC", "STSong", serif; padding: 40px clamp(20px, 6vw, 80px); }
+    main { max-width: 860px; margin: 0 auto; }
+    .eyebrow { margin: 0 0 10px; font: 600 12px/1.4 Consolas, "Cascadia Mono", monospace; letter-spacing: .22em; text-transform: uppercase; color: #d2a65f; }
+    h1 { margin: 0 0 14px; font-size: clamp(28px, 4.6vw, 44px); font-weight: 600; letter-spacing: .03em; }
+    p { margin: 0 0 12px; font-size: 16px; line-height: 1.75; color: #d8d1c1; }
+    pre { margin: 18px 0 0; padding: 16px 18px; background: #0b100d; border: 1px solid #2b3a31; border-radius: 10px; font: 12.5px/1.65 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-word; color: #b9d6c4; }
+    code { font-family: Consolas, "Cascadia Mono", monospace; color: #e7c998; }
+    .status { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid #34483c; border-radius: 999px; font: 12px/1 Consolas, monospace; letter-spacing: .08em; color: #b9d6c4; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: #d2a65f; }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Pelican × Bicycle · Original Procedural Score</p>
+    <h1>《鹈鹕测试》程序配乐 · 离线渲染页</h1>
+    <p>本页由 <code>tools/render-audio.mjs</code> 通过无头 Chrome 驱动：调用同一份总谱，用 <code>OfflineAudioContext</code> 合成 143 秒立体声母带并编码为 48 kHz / 16-bit PCM WAV。</p>
+    <p><span class="status"><span class="dot"></span><span id="status-text">等待渲染指令</span></span></p>
+    <pre id="log">尚未开始。运行：node tools/render-audio.mjs --out .artifacts/audio/pelican-soundtrack.wav</pre>
+  </main>
+  <script type="module">
+    import { renderOfflineAudio, audioBufferToWav, analyzeAudioBuffer, getScoreManifest } from './index.js';
+    import { PANELS, DURATION, INTRO_END, OUTRO_START } from '../src/beat/timeline.js';
+
+    const statusText = document.getElementById('status-text');
+    const logView = document.getElementById('log');
+    const state = {
+      phase: 'idle',
+      error: null,
+      meta: null,
+      wavBase64Parts: [],
+      startedAt: 0,
+      finishedAt: 0,
+      pending: null,
+    };
+    let resolveStarted = null;
+    const started = new Promise((resolve) => { resolveStarted = resolve; });
+    let resolveFinished = null;
+    const finished = new Promise((resolve) => { resolveFinished = resolve; });
+
+    function sectionsFor(duration) {
+      const sections = [{ id: 'intro', start: 0, end: Math.min(duration, INTRO_END) }];
+      for (const p of PANELS) {
+        if (p.start >= duration) break;
+        sections.push({ id: p.id, number: p.number, titleZh: p.titleZh, start: p.start, end: Math.min(duration, p.end) });
+      }
+      if (OUTRO_START < duration) sections.push({ id: 'outro', start: OUTRO_START, end: duration });
+      return sections;
+    }
+
+    async function render({ duration = DURATION, sampleRate = 48000, ceiling } = {}) {
+      try {
+        state.phase = 'rendering';
+        state.startedAt = performance.now();
+        statusText.textContent = '正在合成整条母带…';
+        logView.textContent = '渲染中：' + duration + ' s / ' + sampleRate + ' Hz / 16-bit stereo';
+        const buffer = await renderOfflineAudio({ duration, sampleRate, ceiling });
+        state.phase = 'encoding';
+        statusText.textContent = '正在统计并编码 WAV…';
+        const stats = analyzeAudioBuffer(buffer, { sections: sectionsFor(buffer.duration) });
+        const wav = audioBufferToWav(buffer);
+        const bytes = new Uint8Array(wav);
+        const parts = [];
+        const chunkSize = 0x30000; // 196608 bytes，3 的倍数：分块 base64 无跨块填充
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          const slice = bytes.subarray(i, Math.min(bytes.length, i + chunkSize));
+          let binary = '';
+          for (let j = 0; j < slice.length; j += 0x1000) binary += String.fromCharCode.apply(null, slice.subarray(j, Math.min(slice.length, j + 0x1000)));
+          parts.push(btoa(binary));
+        }
+        state.wavBase64Parts = parts;
+        state.finishedAt = performance.now();
+        const extra = buffer.__pelicanStats || {};
+        state.meta = {
+          ...stats,
+          wavBytes: bytes.length,
+          wavParts: parts.length,
+          wavPartLength: parts.length ? parts[0].length : 0,
+          renderMs: Math.round(state.finishedAt - state.startedAt),
+          gainApplied: extra.gainApplied ?? 1,
+          reap: extra.reap ?? null,
+          manifest: getScoreManifest(),
+          userAgent: navigator.userAgent,
+        };
+        state.phase = 'done';
+        statusText.textContent = '渲染完成';
+        logView.textContent = JSON.stringify({
+          duration: state.meta.duration, sampleRate: state.meta.sampleRate, peakDb: state.meta.peakDb,
+          rmsDb: state.meta.rmsDb, wavBytes: state.meta.wavBytes, renderMs: state.meta.renderMs,
+        }, null, 2);
+        resolveFinished(state.meta);
+        return state.meta;
+      } catch (error) {
+        state.phase = 'error';
+        state.error = String((error && error.stack) || error);
+        statusText.textContent = '渲染失败';
+        logView.textContent = state.error;
+        resolveFinished(null);
+        throw error;
+      }
+    }
+
+    function startRender(options = {}) {
+      if (state.pending) throw new Error('已有渲染在进行中');
+      state.pending = render(options);
+      state.pending.catch(() => {});
+      resolveStarted(true);
+      return true;
+    }
+
+    window.__PELICAN_AUDIO_OFFLINE__ = {
+      ready: true,
+      startRender,
+      render,
+      started,
+      finished,
+      getState() {
+        return {
+          phase: state.phase, error: state.error, startedAt: state.startedAt, finishedAt: state.finishedAt,
+          partCount: state.wavBase64Parts.length,
+        };
+      },
+      getMeta() { return state.meta; },
+      getWavPartCount() { return state.wavBase64Parts.length; },
+      getWavPart(index) { return state.wavBase64Parts[index] ?? null; },
+      getManifest() { return getScoreManifest(); },
+    };
+  </script>
+</body>
+</html>

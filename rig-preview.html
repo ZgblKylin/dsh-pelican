@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鹈鹕与自行车 · 参数化骨架验收图版</title>
+  <meta name="description" content="白鹈鹕与现代自行车的参数化 2D IK 骨架：第一阶段验收预览">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%231b352c'/%3E%3Cpath d='M14 38c8-14 22-20 34-16-6 2-10 6-12 11 5 0 9 2 12 5-8 7-22 8-34 0z' fill='%23f1e8d6'/%3E%3Cpath d='M48 22l12 5-12 3z' fill='%23e0a052'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/preview/editorial.css">
+  <script>
+    // 在解析页面主体前标记 capture，避免装饰元素在首帧闪现。
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var falsy = { '0': 1, 'false': 1, 'no': 1, 'off': 1 };
+        if (params.has('capture')) {
+          var raw = String(params.get('capture') || '').trim().toLowerCase();
+          if (!falsy[raw]) document.documentElement.classList.add('is-capture');
+        }
+      } catch (error) { /* URLSearchParams 不可用时保持常规页面 */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#transport">跳到预览控制台</a>
+
+  <div class="page">
+    <header class="masthead">
+      <div class="masthead__brand">
+        <div class="seal" aria-hidden="true"><span>鹈</span></div>
+        <div class="masthead__titles">
+          <p class="eyebrow"><span>Plate 00</span><i aria-hidden="true"></i><span>Rig Study</span><i aria-hidden="true"></i><span>第一阶段 · 核心骨架验收</span></p>
+          <h1>鹈鹕与自行车 <span class="masthead__latin">The Pelican Cyclist</span></h1>
+        </div>
+      </div>
+      <dl class="masthead__meta" aria-label="图版信息">
+        <div><dt>画布</dt><dd>1920 × 1080</dd></div>
+        <div><dt>节拍</dt><dd>120 BPM</dd></div>
+        <div><dt>曲柄</dt><dd>1.00 s / 圈</dd></div>
+      </dl>
+    </header>
+
+    <main class="viewer" id="viewer">
+      <figure class="plate" id="plate" aria-labelledby="plateTitle">
+        <div class="plate__frame" id="plateFrame">
+          <div class="plate__paper">
+            <canvas id="rig-canvas" width="1920" height="1080" role="img" aria-label="一只白鹈鹕骑着现代自行车：长喙、喉囊与反关节双腿精准踩在踏板上，辐条车轮沿道路滚动"></canvas>
+            <span class="plate__corner plate__corner--tl" aria-hidden="true"></span>
+            <span class="plate__corner plate__corner--tr" aria-hidden="true"></span>
+            <span class="plate__corner plate__corner--bl" aria-hidden="true"></span>
+            <span class="plate__corner plate__corner--br" aria-hidden="true"></span>
+            <div class="veil" id="veil" data-state="loading" role="status" aria-live="polite">
+              <div class="veil__ornament" aria-hidden="true"></div>
+              <p class="veil__title" id="veilTitle">正在装裱图版</p>
+              <p class="veil__detail" id="veilDetail">载入 src/rig 参数化骨架与首帧</p>
+              <button class="veil__retry" id="veilRetry" type="button" hidden>重新载入</button>
+            </div>
+          </div>
+        </div>
+        <figcaption class="plate__caption">
+          <span class="plate__index">图版 I</span>
+          <span class="plate__title" id="plateTitle">白鹈鹕与现代自行车 · 曲柄一周</span>
+          <span class="plate__spec" id="plateSpec">卷轴 296.30 逻辑 px/s · 轮半径 118 · ω = v / R</span>
+        </figcaption>
+      </figure>
+    </main>
+
+    <section class="console" id="transport" aria-label="时间轴与预览控制">
+      <div class="console__main">
+        <div class="transport" role="group" aria-label="播放控制">
+          <button class="btn btn--primary" id="playPause" type="button" aria-label="播放动画" aria-keyshortcuts="Space" title="播放 / 暂停（空格）" disabled>
+            <svg class="icon icon--play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.1v13.8L19.8 12z"/></svg>
+            <svg class="icon icon--pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.3 5h3.4v14H7.3zM13.3 5h3.4v14h-3.4z"/></svg>
+            <span id="playLabel">播放</span>
+          </button>
+          <div class="transport__steps" role="group" aria-label="逐帧步进">
+            <button class="btn btn--icon" id="stepBack" type="button" aria-label="上一帧" aria-keyshortcuts="ArrowLeft" title="上一帧（←）" disabled>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.4h2.4v13.2H6zM19.2 5.4v13.2L9.2 12z"/></svg>
+            </button>
+            <button class="btn btn--icon" id="stepForward" type="button" aria-label="下一帧" aria-keyshortcuts="ArrowRight" title="下一帧（→）" disabled>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.6 5.4H18v13.2h-2.4zM4.8 5.4v13.2L14.8 12z"/></svg>
+            </button>
+          </div>
+          <button class="btn btn--ghost" id="resetButton" type="button" aria-label="重置到 0 秒" aria-keyshortcuts="R" title="重置到开头（R）" disabled>
+            <svg class="icon icon--reset" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2a6.8 6.8 0 1 1-6.5 8.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5.6 3.6v6.4H12z"/></svg>
+            <span>重置</span>
+          </button>
+        </div>
+
+        <div class="timeline">
+          <div class="timeline__head">
+            <label class="timeline__label" for="scrubber">时间轴 · 一卷六秒</label>
+            <span class="transport-state" id="transportState" role="status" data-playing="false">已暂停</span>
+          </div>
+          <input class="scrubber" id="scrubber" type="range" min="0" max="6" step="0.001" value="0" aria-label="时间进度（秒）" aria-valuetext="0.000 秒" disabled>
+          <div class="timeline__ticks" aria-hidden="true"><span>0 s</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
+        </div>
+
+        <div class="console__meta">
+          <div class="clock">
+            <span class="clock__label" aria-hidden="true">T+</span>
+            <span class="clock__now" id="timeCurrent" aria-label="当前时间" aria-live="off">00:00.000</span>
+          </div>
+          <div class="console__subrow">
+            <span class="frame-readout" id="frameReadout">FRAME 000 · 60 FPS</span>
+            <label class="switch" for="debugToggle" title="显示骨架关节与踏点（D）">
+              <input id="debugToggle" type="checkbox" role="switch" aria-label="调试叠层" aria-keyshortcuts="D" disabled>
+              <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+              <span class="switch__label">调试叠层</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="telemetry" aria-label="骨架实时读数">
+        <dl class="telemetry__list">
+          <div><dt>曲柄 θ</dt><dd id="telemetryCrank">—</dd></div>
+          <div><dt>车轮 φ</dt><dd id="telemetryWheel">—</dd></div>
+          <div><dt>车身起伏</dt><dd id="telemetryBob">—</dd></div>
+        </dl>
+        <p class="telemetry__formula">ω = v / R · 曲柄 1.00 s / 圈 · 无打滑滚动</p>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <ul class="keys" aria-label="键盘快捷键">
+        <li><kbd>空格</kbd><span>播放 / 暂停</span></li>
+        <li><kbd>←</kbd><kbd>→</kbd><span>逐帧 1/60 s</span></li>
+        <li><kbd>Shift</kbd><kbd>←</kbd><kbd>→</kbd><span>±0.5 s</span></li>
+        <li><kbd>Home</kbd><kbd>End</kbd><span>首尾</span></li>
+        <li><kbd>R</kbd><span>重置</span></li>
+        <li><kbd>D</kbd><span>叠层</span></li>
+      </ul>
+      <p class="colophon__note">纯函数 f(t) · 画布 1920 × 1080 · 逻辑高 1000</p>
+    </footer>
+  </div>
+
+  <noscript>
+    <p class="noscript">本预览需要启用 JavaScript 才能渲染参数化骨架。</p>
+  </noscript>
+  <script type="module" src="./src/preview/main.js"></script>
+</body>
+</html>

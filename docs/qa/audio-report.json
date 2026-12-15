@@ -1,0 +1,556 @@
+{
+  "tool": "pelican-qa-audio",
+  "version": 1,
+  "generatedAt": "2026-12-15T18:39:09.853Z",
+  "wav": "E:\\Git\\Pelican\\.agents\\worktrees\\dsh-51c60c1b-59cc\\.artifacts\\audio\\pelican-soundtrack.wav",
+  "bytes": 27456044,
+  "info": {
+    "formatTag": 1,
+    "channels": 2,
+    "sampleRate": 48000,
+    "byteRate": 192000,
+    "blockAlign": 4,
+    "bitsPerSample": 16,
+    "dataOffset": 44,
+    "dataBytes": 27456000,
+    "frames": 6864000,
+    "duration": 143,
+    "supported": true
+  },
+  "global": {
+    "peakL": 0.85864,
+    "peakR": 0.88434,
+    "peakDb": -1.07,
+    "rmsLdb": -23.97,
+    "rmsRdb": -23.81,
+    "rmsMonoDb": -24.07,
+    "dcL": -0.00013,
+    "dcR": -0.000121,
+    "correlation": 0.9183,
+    "clippedSamples": 0,
+    "nearClipSamples": 0,
+    "silenceWindowRatio": 0.0002,
+    "silentWindows": 3,
+    "windows": 14299,
+    "longestSilentMs": 30
+  },
+  "sections": [
+    {
+      "label": "序幕 Intro",
+      "kind": "intro",
+      "start": 0,
+      "end": 5,
+      "rmsDb": -23.88
+    },
+    {
+      "label": "01 撒哈拉岩画",
+      "kind": "panel",
+      "start": 5,
+      "end": 11,
+      "rmsDb": -24.02
+    },
+    {
+      "label": "02 古埃及壁画",
+      "kind": "panel",
+      "start": 11,
+      "end": 17,
+      "rmsDb": -24.25
+    },
+    {
+      "label": "03 汉画像石拓片",
+      "kind": "panel",
+      "start": 17,
+      "end": 23,
+      "rmsDb": -24.16
+    },
+    {
+      "label": "04 唐代白描",
+      "kind": "panel",
+      "start": 23,
+      "end": 29,
+      "rmsDb": -24.98
+    },
+    {
+      "label": "05 宋代青绿水墨山水",
+      "kind": "panel",
+      "start": 29,
+      "end": 35,
+      "rmsDb": -23.97
+    },
+    {
+      "label": "06 清明上河图",
+      "kind": "panel",
+      "start": 35,
+      "end": 41,
+      "rmsDb": -23.98
+    },
+    {
+      "label": "07 玛雅抄本",
+      "kind": "panel",
+      "start": 41,
+      "end": 47,
+      "rmsDb": -24.05
+    },
+    {
+      "label": "08 莫卧儿细密画",
+      "kind": "panel",
+      "start": 47,
+      "end": 53,
+      "rmsDb": -23.06
+    },
+    {
+      "label": "09 八大山人写意",
+      "kind": "panel",
+      "start": 53,
+      "end": 59,
+      "rmsDb": -23.91
+    },
+    {
+      "label": "10 爪哇皮影戏",
+      "kind": "panel",
+      "start": 59,
+      "end": 65,
+      "rmsDb": -24.15
+    },
+    {
+      "label": "11 日本浮世绘",
+      "kind": "panel",
+      "start": 65,
+      "end": 71,
+      "rmsDb": -24.44
+    },
+    {
+      "label": "12 梵高《星月夜》",
+      "kind": "panel",
+      "start": 71,
+      "end": 77,
+      "rmsDb": -23.93
+    },
+    {
+      "label": "13 蒙克《呐喊》",
+      "kind": "panel",
+      "start": 77,
+      "end": 83,
+      "rmsDb": -24.16
+    },
+    {
+      "label": "14 包豪斯几何现代主义",
+      "kind": "panel",
+      "start": 83,
+      "end": 89,
+      "rmsDb": -24.37
+    },
+    {
+      "label": "15 《诺斯费拉图》",
+      "kind": "panel",
+      "start": 89,
+      "end": 95,
+      "rmsDb": -24.03
+    },
+    {
+      "label": "16 示波器矢量图",
+      "kind": "panel",
+      "start": 95,
+      "end": 101,
+      "rmsDb": -23.94
+    },
+    {
+      "label": "17 8-bit 复古像素游戏",
+      "kind": "panel",
+      "start": 101,
+      "end": 107,
+      "rmsDb": -23.85
+    },
+    {
+      "label": "18 早期聊天窗口",
+      "kind": "panel",
+      "start": 107,
+      "end": 113,
+      "rmsDb": -23.83
+    },
+    {
+      "label": "19 蒸汽波",
+      "kind": "panel",
+      "start": 113,
+      "end": 119,
+      "rmsDb": -25.17
+    },
+    {
+      "label": "20 竖屏短视频",
+      "kind": "panel",
+      "start": 119,
+      "end": 125,
+      "rmsDb": -23.97
+    },
+    {
+      "label": "21 现代极简 SVG 矢量与代码线框",
+      "kind": "panel",
+      "start": 125,
+      "end": 131,
+      "rmsDb": -23.89
+    },
+    {
+      "label": "尾声 Outro",
+      "kind": "outro",
+      "start": 131,
+      "end": 143,
+      "rmsDb": -24.09
+    }
+  ],
+  "bells": [
+    {
+      "boundary": 5,
+      "preBandDb": -59.66,
+      "postBandDb": -31.62,
+      "bandRiseDb": 28.04,
+      "preRmsDb": -21.25,
+      "postRmsDb": -18.71,
+      "rmsRiseDb": 2.54,
+      "detected": true
+    },
+    {
+      "boundary": 11,
+      "preBandDb": -69.2,
+      "postBandDb": -30.53,
+      "bandRiseDb": 38.67,
+      "preRmsDb": -26.13,
+      "postRmsDb": -15.98,
+      "rmsRiseDb": 10.16,
+      "detected": true
+    },
+    {
+      "boundary": 17,
+      "preBandDb": -60.03,
+      "postBandDb": -32.35,
+      "bandRiseDb": 27.68,
+      "preRmsDb": -39.5,
+      "postRmsDb": -14.93,
+      "rmsRiseDb": 24.57,
+      "detected": true
+    },
+    {
+      "boundary": 23,
+      "preBandDb": -76.77,
+      "postBandDb": -30.23,
+      "bandRiseDb": 46.54,
+      "preRmsDb": -36.01,
+      "postRmsDb": -16.86,
+      "rmsRiseDb": 19.15,
+      "detected": true
+    },
+    {
+      "boundary": 29,
+      "preBandDb": -48.36,
+      "postBandDb": -31.87,
+      "bandRiseDb": 16.48,
+      "preRmsDb": -26.91,
+      "postRmsDb": -18.6,
+      "rmsRiseDb": 8.31,
+      "detected": true
+    },
+    {
+      "boundary": 35,
+      "preBandDb": -72.57,
+      "postBandDb": -30.42,
+      "bandRiseDb": 42.15,
+      "preRmsDb": -25.49,
+      "postRmsDb": -17.47,
+      "rmsRiseDb": 8.03,
+      "detected": true
+    },
+    {
+      "boundary": 41,
+      "preBandDb": -66.52,
+      "postBandDb": -31.55,
+      "bandRiseDb": 34.98,
+      "preRmsDb": -26.01,
+      "postRmsDb": -18.88,
+      "rmsRiseDb": 7.12,
+      "detected": true
+    },
+    {
+      "boundary": 47,
+      "preBandDb": -72.48,
+      "postBandDb": -30.32,
+      "bandRiseDb": 42.16,
+      "preRmsDb": -25.6,
+      "postRmsDb": -17.08,
+      "rmsRiseDb": 8.52,
+      "detected": true
+    },
+    {
+      "boundary": 53,
+      "preBandDb": -46.72,
+      "postBandDb": -31.67,
+      "bandRiseDb": 15.06,
+      "preRmsDb": -28.43,
+      "postRmsDb": -19.71,
+      "rmsRiseDb": 8.71,
+      "detected": true
+    },
+    {
+      "boundary": 59,
+      "preBandDb": -79.98,
+      "postBandDb": -30.61,
+      "bandRiseDb": 49.37,
+      "preRmsDb": -24.62,
+      "postRmsDb": -15.28,
+      "rmsRiseDb": 9.34,
+      "detected": true
+    },
+    {
+      "boundary": 65,
+      "preBandDb": -63.99,
+      "postBandDb": -32.55,
+      "bandRiseDb": 31.43,
+      "preRmsDb": -45.1,
+      "postRmsDb": -16.18,
+      "rmsRiseDb": 28.92,
+      "detected": true
+    },
+    {
+      "boundary": 71,
+      "preBandDb": -53.03,
+      "postBandDb": -30.06,
+      "bandRiseDb": 22.97,
+      "preRmsDb": -48.33,
+      "postRmsDb": -20.06,
+      "rmsRiseDb": 28.27,
+      "detected": true
+    },
+    {
+      "boundary": 77,
+      "preBandDb": -50.47,
+      "postBandDb": -31.98,
+      "bandRiseDb": 18.5,
+      "preRmsDb": -24.33,
+      "postRmsDb": -16.02,
+      "rmsRiseDb": 8.32,
+      "detected": true
+    },
+    {
+      "boundary": 83,
+      "preBandDb": -53.04,
+      "postBandDb": -30.84,
+      "bandRiseDb": 22.2,
+      "preRmsDb": -29.19,
+      "postRmsDb": -16.69,
+      "rmsRiseDb": 12.5,
+      "detected": true
+    },
+    {
+      "boundary": 89,
+      "preBandDb": -68.28,
+      "postBandDb": -32.26,
+      "bandRiseDb": 36.02,
+      "preRmsDb": -48.92,
+      "postRmsDb": -16.46,
+      "rmsRiseDb": 32.46,
+      "detected": true
+    },
+    {
+      "boundary": 95,
+      "preBandDb": -72.98,
+      "postBandDb": -30.02,
+      "bandRiseDb": 42.95,
+      "preRmsDb": -31.77,
+      "postRmsDb": -18.8,
+      "rmsRiseDb": 12.97,
+      "detected": true
+    },
+    {
+      "boundary": 101,
+      "preBandDb": -92.74,
+      "postBandDb": -31.99,
+      "bandRiseDb": 60.74,
+      "preRmsDb": -27.67,
+      "postRmsDb": -18.96,
+      "rmsRiseDb": 8.71,
+      "detected": true
+    },
+    {
+      "boundary": 107,
+      "preBandDb": -50.44,
+      "postBandDb": -30.29,
+      "bandRiseDb": 20.16,
+      "preRmsDb": -24.45,
+      "postRmsDb": -18.01,
+      "rmsRiseDb": 6.44,
+      "detected": true
+    },
+    {
+      "boundary": 113,
+      "preBandDb": -55.19,
+      "postBandDb": -31.35,
+      "bandRiseDb": 23.84,
+      "preRmsDb": -35.75,
+      "postRmsDb": -19.41,
+      "rmsRiseDb": 16.34,
+      "detected": true
+    },
+    {
+      "boundary": 119,
+      "preBandDb": -59.27,
+      "postBandDb": -30.31,
+      "bandRiseDb": 28.96,
+      "preRmsDb": -22.61,
+      "postRmsDb": -17.91,
+      "rmsRiseDb": 4.7,
+      "detected": true
+    },
+    {
+      "boundary": 125,
+      "preBandDb": -52.16,
+      "postBandDb": -32.03,
+      "bandRiseDb": 20.13,
+      "preRmsDb": -26.73,
+      "postRmsDb": -18.22,
+      "rmsRiseDb": 8.52,
+      "detected": true
+    },
+    {
+      "boundary": 131,
+      "preBandDb": -54.67,
+      "postBandDb": -31.03,
+      "bandRiseDb": 23.64,
+      "preRmsDb": -27.17,
+      "postRmsDb": -13.01,
+      "rmsRiseDb": 14.16,
+      "detected": true
+    }
+  ],
+  "events": [
+    {
+      "label": "13 呐喊 · 走调尖叫",
+      "t": 80,
+      "start": 80,
+      "end": 80.22,
+      "rmsDb": -15.48,
+      "beforeDb": -28.59,
+      "deltaDb": 13.11
+    },
+    {
+      "label": "14 包豪斯 · 吸附强拍",
+      "t": 86,
+      "start": 86,
+      "end": 86.22,
+      "rmsDb": -19.38,
+      "beforeDb": -28.42,
+      "deltaDb": 9.04
+    },
+    {
+      "label": "16 示波器 · 拧错旋钮",
+      "t": 98,
+      "start": 98,
+      "end": 98.22,
+      "rmsDb": -24.64,
+      "beforeDb": -23.82,
+      "deltaDb": -0.82
+    },
+    {
+      "label": "16 示波器 · 拧回复原",
+      "t": 98.85,
+      "start": 98.85,
+      "end": 99.07,
+      "rmsDb": -26.85,
+      "beforeDb": -23.36,
+      "deltaDb": -3.49
+    },
+    {
+      "label": "17 像素 · 吃金币",
+      "t": 103.75,
+      "start": 103.75,
+      "end": 103.95,
+      "rmsDb": -22.65,
+      "beforeDb": -24.28,
+      "deltaDb": 1.63
+    },
+    {
+      "label": "17 像素 · 1UP 强拍",
+      "t": 104,
+      "start": 104,
+      "end": 104.22,
+      "rmsDb": -22.01,
+      "beforeDb": -22.94,
+      "deltaDb": 0.93
+    },
+    {
+      "label": "18 聊天 · 抖动开始",
+      "t": 110,
+      "start": 110,
+      "end": 110.22,
+      "rmsDb": -24.71,
+      "beforeDb": -26.21,
+      "deltaDb": 1.51
+    },
+    {
+      "label": "19 蒸汽波 · 跳针开始",
+      "t": 116,
+      "start": 116,
+      "end": 117,
+      "rmsDb": -26.41,
+      "beforeDb": -24.2,
+      "deltaDb": -2.22
+    },
+    {
+      "label": "20 短视频 · 进度走完",
+      "t": 124.9,
+      "start": 124.9,
+      "end": 125.10000000000001,
+      "rmsDb": -21.28,
+      "beforeDb": -26.13,
+      "deltaDb": 4.85
+    },
+    {
+      "label": "Outro · 最后一声车铃",
+      "t": 142,
+      "start": 142,
+      "end": 142.3,
+      "rmsDb": -22.81,
+      "beforeDb": -41.58,
+      "deltaDb": 18.77
+    }
+  ],
+  "checks": [
+    {
+      "name": "WAV 格式",
+      "ok": true,
+      "detail": "PCM 16-bit / 48000 Hz / 2 声道（formatTag 1）"
+    },
+    {
+      "name": "时长",
+      "ok": true,
+      "detail": "143.000 s（期望 143.000 s ± 0.05 s；6864000 帧）"
+    },
+    {
+      "name": "非静音",
+      "ok": true,
+      "detail": "整体 RMS -24.07 dBFS；低于 -60 dBFS 的 20 ms 窗占比 0.0%；最长连续静音 30 ms"
+    },
+    {
+      "name": "峰值与削波",
+      "ok": true,
+      "detail": "峰值 -1.07 dBFS（L 0.85864 / R 0.88434）；满刻度采样 0；≥ 0.98 采样 0"
+    },
+    {
+      "name": "声道健康",
+      "ok": true,
+      "detail": "L -23.97 dBFS / R -23.81 dBFS；左右相关系数 0.918；DC L -0.00013 / R -0.000121"
+    },
+    {
+      "name": "分段非静音",
+      "ok": true,
+      "detail": "23 段（Intro + 21 版块 + Outro）RMS 最低 -25.2 dBFS（阈值 -35 dBFS）"
+    },
+    {
+      "name": "过框车铃高频能量",
+      "ok": true,
+      "detail": "22 / 22 个过框时刻在 1900–3300 Hz 频段较前窗上升 ≥ 6 dB（要求全部 22 个）"
+    },
+    {
+      "name": "过框车铃宽带瞬态",
+      "ok": true,
+      "detail": "22 / 22 个过框时刻 [b, b + 0.08 s] 的 RMS 较 [b − 0.14, b − 0.02 s] 上升 ≥ 1.5 dB（要求全部 22 个）"
+    }
+  ]
+}

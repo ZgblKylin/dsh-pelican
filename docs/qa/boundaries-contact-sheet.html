@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《鹈鹕测试》 · 22 道过框三连帧接触表</title>
+  <style>
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #0d1612; }
+body { color: #f0e8d8; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.sheet { position: relative; overflow: hidden; padding: 48px 52px 38px; background: radial-gradient(120% 55% at 50% 0%, #1c3028 0%, #101b16 55%, #0b1410 100%); }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid rgba(240, 232, 216, 0.22); }
+.eyebrow { margin: 0 0 10px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #d8a760; }
+h1 { margin: 0; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC", "SimSun", "Noto Serif SC", serif; font-weight: 600; font-size: 44px; letter-spacing: 0.03em; line-height: 1.12; }
+h1 em { font-style: italic; font-weight: 400; color: #e7c893; }
+.meta { margin: 0; text-align: right; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.8; color: rgba(240, 232, 216, 0.7); white-space: nowrap; }
+.meta strong { color: #e7c893; font-weight: 600; }
+.lede { margin: 0 0 22px; max-width: 1900px; font-size: 16px; line-height: 1.75; color: rgba(240, 232, 216, 0.8); }
+.lede b { color: #f4ead4; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 22px; padding: 12px 18px; border: 1px solid rgba(216, 167, 96, 0.3); border-radius: 10px; background: rgba(216, 167, 96, 0.06); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; color: rgba(240, 232, 216, 0.78); }
+.legend b { color: #e7c893; font-weight: 600; }
+.cols { display: grid; gap: 26px 24px; }
+.cols--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { margin: 0; border: 1px solid rgba(240, 232, 216, 0.2); border-radius: 10px; overflow: hidden; background: #15221d; box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.8); }
+.tile__img { display: block; width: 100%; height: auto; line-height: 0; background: #000; }
+.tile__cap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.5; color: rgba(240, 232, 216, 0.72); }
+.tile__zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 15px; font-weight: 600; color: #f3ead7; letter-spacing: 0.01em; }
+.tile__en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 14px; color: rgba(240, 232, 216, 0.6); }
+.tile__era { color: #e7c893; }
+.tile__grow { flex: 1; }
+a { color: #8fd5cc; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.badge { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 7px; border: 1px solid rgba(216, 167, 96, 0.62); border-radius: 999px; color: #e7c893; font-size: 11px; letter-spacing: 0.05em; }
+.mono { font-family: Consolas, "Cascadia Mono", Menlo, monospace; }
+.muted { color: rgba(240, 232, 216, 0.5); }
+.section-title { display: flex; align-items: baseline; gap: 14px; margin: 34px 0 16px; padding-bottom: 8px; border-bottom: 1px solid rgba(240, 232, 216, 0.14); font-family: "Palatino Linotype", Georgia, "Songti SC", "SimSun", serif; font-size: 24px; font-weight: 600; color: #f3ead7; }
+.section-title small { font-family: Consolas, Menlo, monospace; font-size: 12px; font-weight: 400; letter-spacing: 0.12em; color: rgba(240, 232, 216, 0.48); text-transform: uppercase; }
+.foot { display: flex; justify-content: space-between; gap: 24px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgba(240, 232, 216, 0.16); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(240, 232, 216, 0.46); }
+
+    .sheet { width: 2080px; }
+.tile__sub { margin-top: -7px; padding: 0 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; line-height: 1.5; color: rgba(240, 232, 216, 0.52); }
+.colhead { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 8px; }
+.colhead b { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 14px; font-weight: 600; color: #e7c893; letter-spacing: 0.02em; }
+.colhead span { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; color: rgba(240, 232, 216, 0.5); }
+.rowlabel { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 4px 4px 4px 14px; border-left: 3px solid rgba(216, 167, 96, 0.55); }
+.rowlabel .zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 20px; font-weight: 600; line-height: 1.3; color: #f3ead7; letter-spacing: 0.01em; }
+.rowlabel .en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 13px; line-height: 1.35; color: rgba(240, 232, 216, 0.6); }
+.rowlabel .meta { text-align: left; white-space: normal; font-size: 12px; line-height: 1.5; }
+.rowlabel .bignum { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 15px; font-weight: 600; color: #e7c893; }
+.rowlabel.boundary .zh { font-size: 16px; }
+.gridrow { display: grid; gap: 12px; align-items: stretch; margin-bottom: 14px; }
+.gridrow--scroll { grid-template-columns: 218px repeat(5, minmax(0, 1fr)); }
+.gridrow--boundary { grid-template-columns: 236px repeat(3, minmax(0, 1fr)); }
+.gridhead { margin-bottom: 10px; align-items: end; }
+.gridhead .spacer { }
+.arrow { color: #e7c893; padding: 0 4px; }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="head">
+      <div>
+        <p class="eyebrow">Pelican Test · QA Plate 03 · Frame Boundaries</p>
+        <h1>22 道 <em>过框</em>三连帧</h1>
+      </div>
+      <p class="meta">66 张 · 22 边界 × 3 时刻<br>来源指纹 70ae66d4a8<br>2026-12-15 19:14:18 UTC</p>
+    </header>
+    <p class="lede">每个过框强拍 <b>b ∈ {5, 11, …, 131}</b> 取 <b>b − 0.25 s、b、b + 0.25 s</b> 三帧。过框瞬间舞台分隔线 splitX = 500 逻辑 px，左半为上一版块、右半为下一版块；三列用于检查接缝连续性、单侧裁剪与镜头轻推。</p>
+    <div class="legend"><span><b>22</b> 个边界 = FILM_CUES.bells</span><span><b>三连帧</b> b−0.25 / b / b+0.25 s</span><span>1920 × 1080 原图</span><span>分隔线逻辑 <b>splitX = 500</b> ↔ 物理 x = 960 px</span></div>
+<div class="gridrow gridrow--boundary gridhead"><div class="spacer"></div><div class="colhead"><b>t = b − 0.25 s</b><span>过框前 · 左版块为主</span></div><div class="colhead"><b>t = b</b><span>过框瞬间 · splitX = 500 逻辑 px</span></div><div class="colhead"><b>t = b + 0.25 s</b><span>过框后 · 右版块向左覆盖</span></div></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#01</span></div>
+  <div class="bignum">b = 5.000 s</div>
+  <div class="zh">序幕 <span class="arrow">→</span> 01 撒哈拉岩画</div>
+  <div class="en">Intro · 鹈鹕骑行艺术通史 → Tassili Rock Art</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b01-5.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b01-5.000-before.png" alt="过框 #1 · t 4.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 4.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b01-5.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b01-5.000-at.png" alt="过框 #1 · t 5.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 5.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b01-5.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b01-5.000-after.png" alt="过框 #1 · t 5.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 5.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#02</span></div>
+  <div class="bignum">b = 11.000 s</div>
+  <div class="zh">01 撒哈拉岩画 <span class="arrow">→</span> 02 古埃及壁画</div>
+  <div class="en">Tassili Rock Art → Egyptian Tomb Mural</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b02-11.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b02-11.000-before.png" alt="过框 #2 · t 10.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 10.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b02-11.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b02-11.000-at.png" alt="过框 #2 · t 11.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 11.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b02-11.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b02-11.000-after.png" alt="过框 #2 · t 11.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 11.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#03</span></div>
+  <div class="bignum">b = 17.000 s</div>
+  <div class="zh">02 古埃及壁画 <span class="arrow">→</span> 03 汉画像石拓片</div>
+  <div class="en">Egyptian Tomb Mural → Han Stone Relief Rubbing</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b03-17.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b03-17.000-before.png" alt="过框 #3 · t 16.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 16.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b03-17.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b03-17.000-at.png" alt="过框 #3 · t 17.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 17.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b03-17.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b03-17.000-after.png" alt="过框 #3 · t 17.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 17.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#04</span></div>
+  <div class="bignum">b = 23.000 s</div>
+  <div class="zh">03 汉画像石拓片 <span class="arrow">→</span> 04 唐代白描</div>
+  <div class="en">Han Stone Relief Rubbing → Tang Baimiao Line Drawing</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b04-23.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b04-23.000-before.png" alt="过框 #4 · t 22.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 22.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b04-23.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b04-23.000-at.png" alt="过框 #4 · t 23.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 23.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b04-23.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b04-23.000-after.png" alt="过框 #4 · t 23.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 23.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#05</span></div>
+  <div class="bignum">b = 29.000 s</div>
+  <div class="zh">04 唐代白描 <span class="arrow">→</span> 05 宋代青绿水墨山水</div>
+  <div class="en">Tang Baimiao Line Drawing → Song Blue-Green Landscape</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b05-29.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b05-29.000-before.png" alt="过框 #5 · t 28.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 28.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b05-29.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b05-29.000-at.png" alt="过框 #5 · t 29.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 29.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b05-29.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b05-29.000-after.png" alt="过框 #5 · t 29.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 29.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#06</span></div>
+  <div class="bignum">b = 35.000 s</div>
+  <div class="zh">05 宋代青绿水墨山水 <span class="arrow">→</span> 06 清明上河图</div>
+  <div class="en">Song Blue-Green Landscape → Along the River During Qingming</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b06-35.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b06-35.000-before.png" alt="过框 #6 · t 34.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 34.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b06-35.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b06-35.000-at.png" alt="过框 #6 · t 35.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 35.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b06-35.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b06-35.000-after.png" alt="过框 #6 · t 35.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 35.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#07</span></div>
+  <div class="bignum">b = 41.000 s</div>
+  <div class="zh">06 清明上河图 <span class="arrow">→</span> 07 玛雅抄本</div>
+  <div class="en">Along the River During Qingming → Maya Codex</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b07-41.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b07-41.000-before.png" alt="过框 #7 · t 40.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 40.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b07-41.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b07-41.000-at.png" alt="过框 #7 · t 41.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 41.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b07-41.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b07-41.000-after.png" alt="过框 #7 · t 41.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 41.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#08</span></div>
+  <div class="bignum">b = 47.000 s</div>
+  <div class="zh">07 玛雅抄本 <span class="arrow">→</span> 08 莫卧儿细密画</div>
+  <div class="en">Maya Codex → Mughal Miniature</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b08-47.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b08-47.000-before.png" alt="过框 #8 · t 46.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 46.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b08-47.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b08-47.000-at.png" alt="过框 #8 · t 47.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 47.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b08-47.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b08-47.000-after.png" alt="过框 #8 · t 47.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 47.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#09</span></div>
+  <div class="bignum">b = 53.000 s</div>
+  <div class="zh">08 莫卧儿细密画 <span class="arrow">→</span> 09 八大山人写意</div>
+  <div class="en">Mughal Miniature → Bada Shanren Ink Improvisation</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b09-53.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b09-53.000-before.png" alt="过框 #9 · t 52.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 52.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b09-53.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b09-53.000-at.png" alt="过框 #9 · t 53.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 53.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b09-53.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b09-53.000-after.png" alt="过框 #9 · t 53.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 53.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#10</span></div>
+  <div class="bignum">b = 59.000 s</div>
+  <div class="zh">09 八大山人写意 <span class="arrow">→</span> 10 爪哇皮影戏</div>
+  <div class="en">Bada Shanren Ink Improvisation → Wayang Kulit Shadow Puppetry</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b10-59.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b10-59.000-before.png" alt="过框 #10 · t 58.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 58.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b10-59.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b10-59.000-at.png" alt="过框 #10 · t 59.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 59.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b10-59.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b10-59.000-after.png" alt="过框 #10 · t 59.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 59.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#11</span></div>
+  <div class="bignum">b = 65.000 s</div>
+  <div class="zh">10 爪哇皮影戏 <span class="arrow">→</span> 11 日本浮世绘</div>
+  <div class="en">Wayang Kulit Shadow Puppetry → Ukiyo-e: Tōkaidō Road</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b11-65.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b11-65.000-before.png" alt="过框 #11 · t 64.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 64.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b11-65.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b11-65.000-at.png" alt="过框 #11 · t 65.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 65.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b11-65.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b11-65.000-after.png" alt="过框 #11 · t 65.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 65.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#12</span></div>
+  <div class="bignum">b = 71.000 s</div>
+  <div class="zh">11 日本浮世绘 <span class="arrow">→</span> 12 梵高《星月夜》</div>
+  <div class="en">Ukiyo-e: Tōkaidō Road → Van Gogh: The Starry Night</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b12-71.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b12-71.000-before.png" alt="过框 #12 · t 70.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 70.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b12-71.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b12-71.000-at.png" alt="过框 #12 · t 71.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 71.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b12-71.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b12-71.000-after.png" alt="过框 #12 · t 71.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 71.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#13</span></div>
+  <div class="bignum">b = 77.000 s</div>
+  <div class="zh">12 梵高《星月夜》 <span class="arrow">→</span> 13 蒙克《呐喊》</div>
+  <div class="en">Van Gogh: The Starry Night → Munch: The Scream</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b13-77.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b13-77.000-before.png" alt="过框 #13 · t 76.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 76.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b13-77.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b13-77.000-at.png" alt="过框 #13 · t 77.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 77.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b13-77.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b13-77.000-after.png" alt="过框 #13 · t 77.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 77.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#14</span></div>
+  <div class="bignum">b = 83.000 s</div>
+  <div class="zh">13 蒙克《呐喊》 <span class="arrow">→</span> 14 包豪斯几何现代主义</div>
+  <div class="en">Munch: The Scream → Bauhaus Geometric Modernism</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b14-83.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b14-83.000-before.png" alt="过框 #14 · t 82.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 82.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b14-83.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b14-83.000-at.png" alt="过框 #14 · t 83.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 83.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b14-83.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b14-83.000-after.png" alt="过框 #14 · t 83.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 83.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#15</span></div>
+  <div class="bignum">b = 89.000 s</div>
+  <div class="zh">14 包豪斯几何现代主义 <span class="arrow">→</span> 15 《诺斯费拉图》</div>
+  <div class="en">Bauhaus Geometric Modernism → Nosferatu: Shadow Play</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b15-89.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b15-89.000-before.png" alt="过框 #15 · t 88.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 88.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b15-89.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b15-89.000-at.png" alt="过框 #15 · t 89.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 89.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b15-89.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b15-89.000-after.png" alt="过框 #15 · t 89.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 89.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#16</span></div>
+  <div class="bignum">b = 95.000 s</div>
+  <div class="zh">15 《诺斯费拉图》 <span class="arrow">→</span> 16 示波器矢量图</div>
+  <div class="en">Nosferatu: Shadow Play → Oscilloscope Vector Display</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b16-95.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b16-95.000-before.png" alt="过框 #16 · t 94.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 94.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b16-95.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b16-95.000-at.png" alt="过框 #16 · t 95.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 95.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b16-95.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b16-95.000-after.png" alt="过框 #16 · t 95.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 95.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#17</span></div>
+  <div class="bignum">b = 101.000 s</div>
+  <div class="zh">16 示波器矢量图 <span class="arrow">→</span> 17 8-bit 复古像素游戏</div>
+  <div class="en">Oscilloscope Vector Display → 8-bit Retro Pixel Game</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b17-101.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b17-101.000-before.png" alt="过框 #17 · t 100.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 100.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b17-101.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b17-101.000-at.png" alt="过框 #17 · t 101.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 101.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b17-101.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b17-101.000-after.png" alt="过框 #17 · t 101.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 101.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#18</span></div>
+  <div class="bignum">b = 107.000 s</div>
+  <div class="zh">17 8-bit 复古像素游戏 <span class="arrow">→</span> 18 早期聊天窗口</div>
+  <div class="en">8-bit Retro Pixel Game → Early Chat Messenger</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b18-107.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b18-107.000-before.png" alt="过框 #18 · t 106.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 106.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b18-107.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b18-107.000-at.png" alt="过框 #18 · t 107.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 107.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b18-107.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b18-107.000-after.png" alt="过框 #18 · t 107.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 107.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#19</span></div>
+  <div class="bignum">b = 113.000 s</div>
+  <div class="zh">18 早期聊天窗口 <span class="arrow">→</span> 19 蒸汽波</div>
+  <div class="en">Early Chat Messenger → Vaporwave</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b19-113.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b19-113.000-before.png" alt="过框 #19 · t 112.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 112.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b19-113.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b19-113.000-at.png" alt="过框 #19 · t 113.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 113.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b19-113.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b19-113.000-after.png" alt="过框 #19 · t 113.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 113.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#20</span></div>
+  <div class="bignum">b = 119.000 s</div>
+  <div class="zh">19 蒸汽波 <span class="arrow">→</span> 20 竖屏短视频</div>
+  <div class="en">Vaporwave → Short-Form Vertical Video</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b20-119.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b20-119.000-before.png" alt="过框 #20 · t 118.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 118.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b20-119.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b20-119.000-at.png" alt="过框 #20 · t 119.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 119.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b20-119.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b20-119.000-after.png" alt="过框 #20 · t 119.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 119.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#21</span></div>
+  <div class="bignum">b = 125.000 s</div>
+  <div class="zh">20 竖屏短视频 <span class="arrow">→</span> 21 现代极简 SVG 矢量与代码线框</div>
+  <div class="en">Short-Form Vertical Video → Living SVG &amp; Code Wireframe</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b21-125.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b21-125.000-before.png" alt="过框 #21 · t 124.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 124.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b21-125.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b21-125.000-at.png" alt="过框 #21 · t 125.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 125.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b21-125.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b21-125.000-after.png" alt="过框 #21 · t 125.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 125.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--boundary"><div class="rowlabel boundary">
+  <div><span class="badge">#22</span></div>
+  <div class="bignum">b = 131.000 s</div>
+  <div class="zh">21 现代极简 SVG 矢量与代码线框 <span class="arrow">→</span> 尾声 · 新闻发布会</div>
+  <div class="en">Living SVG &amp; Code Wireframe → Outro · Press Conference</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b22-131.000-before.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b22-131.000-before.png" alt="过框 #22 · t 130.750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 130.750 s</span><span class="tile__grow"></span><span>过框前 0.25 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b22-131.000-at.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b22-131.000-at.png" alt="过框 #22 · t 131.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 131.000 s</span><span class="tile__grow"></span><span>过框瞬间</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/boundaries/frames/b22-131.000-after.png"><img class="tile__img" src="../../.artifacts/qa-full/boundaries/frames/b22-131.000-after.png" alt="过框 #22 · t 131.250" width="1920" height="1080"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">t = 131.250 s</span><span class="tile__grow"></span><span>过框后 0.25 s</span></figcaption>
+</figure></div>
+    <footer class="foot"><span>QA 03 · Boundary Triplets</span><span>bells 22 × 3 frames · renderAt(t)</span></footer>
+  </main>
+</body>
+</html>

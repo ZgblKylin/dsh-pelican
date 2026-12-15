@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《鹈鹕测试》 · Outro 新闻发布会接触表</title>
+  <style>
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #0d1612; }
+body { color: #f0e8d8; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.sheet { position: relative; overflow: hidden; padding: 48px 52px 38px; background: radial-gradient(120% 55% at 50% 0%, #1c3028 0%, #101b16 55%, #0b1410 100%); }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid rgba(240, 232, 216, 0.22); }
+.eyebrow { margin: 0 0 10px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #d8a760; }
+h1 { margin: 0; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC", "SimSun", "Noto Serif SC", serif; font-weight: 600; font-size: 44px; letter-spacing: 0.03em; line-height: 1.12; }
+h1 em { font-style: italic; font-weight: 400; color: #e7c893; }
+.meta { margin: 0; text-align: right; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.8; color: rgba(240, 232, 216, 0.7); white-space: nowrap; }
+.meta strong { color: #e7c893; font-weight: 600; }
+.lede { margin: 0 0 22px; max-width: 1900px; font-size: 16px; line-height: 1.75; color: rgba(240, 232, 216, 0.8); }
+.lede b { color: #f4ead4; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 22px; padding: 12px 18px; border: 1px solid rgba(216, 167, 96, 0.3); border-radius: 10px; background: rgba(216, 167, 96, 0.06); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; color: rgba(240, 232, 216, 0.78); }
+.legend b { color: #e7c893; font-weight: 600; }
+.cols { display: grid; gap: 26px 24px; }
+.cols--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { margin: 0; border: 1px solid rgba(240, 232, 216, 0.2); border-radius: 10px; overflow: hidden; background: #15221d; box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.8); }
+.tile__img { display: block; width: 100%; height: auto; line-height: 0; background: #000; }
+.tile__cap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.5; color: rgba(240, 232, 216, 0.72); }
+.tile__zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 15px; font-weight: 600; color: #f3ead7; letter-spacing: 0.01em; }
+.tile__en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 14px; color: rgba(240, 232, 216, 0.6); }
+.tile__era { color: #e7c893; }
+.tile__grow { flex: 1; }
+a { color: #8fd5cc; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.badge { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 7px; border: 1px solid rgba(216, 167, 96, 0.62); border-radius: 999px; color: #e7c893; font-size: 11px; letter-spacing: 0.05em; }
+.mono { font-family: Consolas, "Cascadia Mono", Menlo, monospace; }
+.muted { color: rgba(240, 232, 216, 0.5); }
+.section-title { display: flex; align-items: baseline; gap: 14px; margin: 34px 0 16px; padding-bottom: 8px; border-bottom: 1px solid rgba(240, 232, 216, 0.14); font-family: "Palatino Linotype", Georgia, "Songti SC", "SimSun", serif; font-size: 24px; font-weight: 600; color: #f3ead7; }
+.section-title small { font-family: Consolas, Menlo, monospace; font-size: 12px; font-weight: 400; letter-spacing: 0.12em; color: rgba(240, 232, 216, 0.48); text-transform: uppercase; }
+.foot { display: flex; justify-content: space-between; gap: 24px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgba(240, 232, 216, 0.16); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(240, 232, 216, 0.46); }
+
+    .sheet { width: 2080px; }
+.tile__sub { margin-top: -7px; padding: 0 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; line-height: 1.5; color: rgba(240, 232, 216, 0.52); }
+.colhead { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 8px; }
+.colhead b { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 14px; font-weight: 600; color: #e7c893; letter-spacing: 0.02em; }
+.colhead span { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; color: rgba(240, 232, 216, 0.5); }
+.rowlabel { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 4px 4px 4px 14px; border-left: 3px solid rgba(216, 167, 96, 0.55); }
+.rowlabel .zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 20px; font-weight: 600; line-height: 1.3; color: #f3ead7; letter-spacing: 0.01em; }
+.rowlabel .en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 13px; line-height: 1.35; color: rgba(240, 232, 216, 0.6); }
+.rowlabel .meta { text-align: left; white-space: normal; font-size: 12px; line-height: 1.5; }
+.rowlabel .bignum { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 15px; font-weight: 600; color: #e7c893; }
+.rowlabel.boundary .zh { font-size: 16px; }
+.gridrow { display: grid; gap: 12px; align-items: stretch; margin-bottom: 14px; }
+.gridrow--scroll { grid-template-columns: 218px repeat(5, minmax(0, 1fr)); }
+.gridrow--boundary { grid-template-columns: 236px repeat(3, minmax(0, 1fr)); }
+.gridhead { margin-bottom: 10px; align-items: end; }
+.gridhead .spacer { }
+.arrow { color: #e7c893; padding: 0 4px; }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="head">
+      <div>
+        <p class="eyebrow">Pelican Test · QA Plate 04 · Outro Press Conference</p>
+        <h1>尾声 · <em>新闻发布会</em></h1>
+      </div>
+      <p class="meta">11 个时刻 · 1920 × 1080<br>来源指纹 70ae66d4a8<br>2026-12-15 19:14:18 UTC</p>
+    </header>
+    <p class="lede">Outro 时长 12 s（131.000–143.000 s）：镜头拉远呈现 6×4 展墙（前三行各 6 格、第四行 4 格居中，共 22 格），第 22 格为空新闻发布会席位。本表按发布会节拍取时刻：全景、缓推、三次闪光灯、空席位停住、字幕、鹈鹕一闪而过、最后一声车铃、定格与末帧。时刻取自 timeline.FILM_CUES.outro。</p>
+    <div class="legend"><span><b>展墙</b> 6 + 6 + 6 + 4 = 22 格</span><span><b>前 21 格</b> 各时代定格</span><span><b>第 22 格</b> 空席位 · 席卡「鹈鹕（本人）」</span><span><b>末帧</b> renderAt(143)</span></div>
+    <section class="cols cols--3">
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/01-wall-panorama.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/01-wall-panorama.png" alt="22 格展墙全景 · t=134.050" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">01</span>
+    <span class="tile__zh">22 格展墙全景</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 134.050 s · local 3.05 s</span>
+  </figcaption>
+  <div class="tile__sub">Outro 全屏后的 6×4 展墙与下方字幕</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/02-push-seat.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/02-push-seat.png" alt="缓推第 22 格 · t=134.900" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">02</span>
+    <span class="tile__zh">缓推第 22 格</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 134.900 s · local 3.90 s</span>
+  </figcaption>
+  <div class="tile__sub">pushEnd 前 0.1 s</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/03-flash-1.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/03-flash-1.png" alt="闪光灯 · 第 1 次 · t=135.060" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">03</span>
+    <span class="tile__zh">闪光灯 · 第 1 次</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 135.060 s · local 4.06 s</span>
+  </figcaption>
+  <div class="tile__sub">flashes[0] + 0.06 s</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/04-flash-2.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/04-flash-2.png" alt="闪光灯 · 第 2 次 · t=135.560" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">04</span>
+    <span class="tile__zh">闪光灯 · 第 2 次</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 135.560 s · local 4.56 s</span>
+  </figcaption>
+  <div class="tile__sub">flashes[1] + 0.06 s</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/05-flash-3.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/05-flash-3.png" alt="闪光灯 · 第 3 次 · t=136.060" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">05</span>
+    <span class="tile__zh">闪光灯 · 第 3 次</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 136.060 s · local 5.06 s</span>
+  </figcaption>
+  <div class="tile__sub">flashes[2] + 0.06 s</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/06-empty-seat.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/06-empty-seat.png" alt="空席位停住 · t=136.600" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">06</span>
+    <span class="tile__zh">空席位停住</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 136.600 s · local 5.60 s</span>
+  </figcaption>
+  <div class="tile__sub">flashEnd 后 0.6 s</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/07-comment-line.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/07-comment-line.png" alt="字幕：鹈鹕本人对此尚未发表评论。 · t=137.600" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">07</span>
+    <span class="tile__zh">字幕：鹈鹕本人对此尚未发表评论。</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 137.600 s · local 6.60 s</span>
+  </figcaption>
+  <div class="tile__sub">commentAt + 0.6 s</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/08-pass-by.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/08-pass-by.png" alt="鹈鹕从席位后方一闪而过 · t=141.500" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">08</span>
+    <span class="tile__zh">鹈鹕从席位后方一闪而过</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 141.500 s · local 10.50 s</span>
+  </figcaption>
+  <div class="tile__sub">passStart 与 passPeak 的中点</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/09-last-bell.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/09-last-bell.png" alt="最后一声车铃的强拍 · t=142.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">09</span>
+    <span class="tile__zh">最后一声车铃的强拍</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 142.000 s · local 11.00 s</span>
+  </figcaption>
+  <div class="tile__sub">passPeak = outroLastBell</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/10-hold.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/10-hold.png" alt="定格空席位 · t=142.800" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">10</span>
+    <span class="tile__zh">定格空席位</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 142.800 s · local 11.80 s</span>
+  </figcaption>
+  <div class="tile__sub">holdStart + 0.3 s</div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/outro/frames/11-last-frame.png"><img class="tile__img" src="../../.artifacts/qa-full/outro/frames/11-last-frame.png" alt="末帧 t = 143.000 s · t=143.000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">11</span>
+    <span class="tile__zh">末帧 t = 143.000 s</span>
+    <span class="tile__grow"></span>
+    <span class="mono">t 143.000 s · local 12.00 s</span>
+  </figcaption>
+  <div class="tile__sub">Outro 完整末帧</div>
+</figure>
+    </section>
+    <footer class="foot"><span>QA 04 · Outro Press Conference</span><span>131.000 → 143.000 s · cues from timeline</span></footer>
+  </main>
+</body>
+</html>

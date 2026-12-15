@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>鹈鹕测试 · 人类自古以来就痴迷于画鹈鹕骑自行车</title>
+  <meta name="description" content="《鹈鹕测试》——一部约 2 分 23 秒的代码动画短片：一只白鹈鹕骑着自行车，沿长卷穿过 21 个艺术时代。">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0907">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%230b0907%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2223%22 fill=%22none%22 stroke=%22%23c9a45e%22 stroke-width=%222%22/%3E%3Cpath d=%22M17 38c9-11 20-15 31-11-5 1-8 4-10 8 4 0 7 1 9 4-8 5-20 5-30-1z%22 fill=%22%23f1e8d4%22/%3E%3Cpath d=%22M45 27l9 4-9 2z%22 fill=%22%23e8c98a%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./src/player/film.css">
+  <script>
+    // 在解析页面主体前标记 capture，隐藏全部界面装饰，避免首帧闪现。
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        var falsy = { "0": 1, "false": 1, "no": 1, "off": 1 };
+        if (params.has("capture")) {
+          var raw = String(params.get("capture") || "").trim().toLowerCase();
+          if (!falsy[raw]) document.documentElement.classList.add("is-capture");
+        }
+      } catch (error) { /* URLSearchParams 不可用时保持常规页面 */ }
+    })();
+    // 模块脚本被 file:// 拦截或静态服务器不可达时，给出可操作的提示，避免遮罩一直停在载入中。
+    window.setTimeout(function () {
+      if (window.__PELICAN_FILM__) return;
+      var title = document.getElementById("veilTitle");
+      var detail = document.getElementById("veilDetail");
+      if (title) title.textContent = "需要通过本地服务器打开";
+      if (detail) detail.textContent = "此页面使用 ES 模块，直接打开文件无法载入。请在项目目录运行 node tools/serve.mjs，再访问 http://127.0.0.1:4173/ 。";
+    }, 6000);
+  </script>
+</head>
+<body>
+  <div class="film" id="film">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand__seal" aria-hidden="true">鹈</span>
+        <div class="brand__text">
+          <p class="brand__eyebrow">Pelican Test <span aria-hidden="true">·</span> A Film in 21 Eras <span aria-hidden="true">·</span> 120 BPM</p>
+          <h1 class="brand__title">鹈鹕测试 <span class="brand__sub">人类自古以来就痴迷于画鹈鹕骑自行车</span></h1>
+        </div>
+      </div>
+      <nav class="topbar__meta" aria-label="影片信息与相关页面">
+        <span class="chip">全片 02:23</span>
+        <span class="chip chip--optional">21 个时代</span>
+        <span class="chip chip--optional">1920 × 1080</span>
+        <a class="topbar__link" href="./rig-preview.html">骨架验收图版 <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main class="stage">
+      <section class="frame" aria-label="成片画面">
+        <div class="frame__plate">
+          <span class="frame__plate-title"><strong>卷轴长片</strong>　人类自古以来就痴迷于画鹈鹕骑自行车</span>
+          <span class="frame__plate-rule" aria-hidden="true"></span>
+          <span class="frame__plate-spec">Reel 01 · 16:9 · 60 fps</span>
+        </div>
+        <div class="frame__mount" id="screenMount">
+          <canvas id="film-canvas" width="1920" height="1080" role="img" aria-label="《鹈鹕测试》成片：一只白鹈鹕骑着自行车，沿连续长卷穿过 21 个艺术时代"></canvas>
+          <div class="veil" id="veil" data-state="loading" role="status" aria-live="polite">
+            <span class="veil__mark" aria-hidden="true">PELICAN TEST</span>
+            <span class="veil__ring" aria-hidden="true"></span>
+            <p class="veil__title" id="veilTitle">正在装帧成片</p>
+            <p class="veil__detail" id="veilDetail">载入长卷舞台、时间轴与 21 个时代…</p>
+            <button class="veil__retry" id="veilRetry" type="button" hidden>重新载入成片</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="now" aria-label="当前章节">
+        <div class="now__lead">
+          <p class="now__eyebrow"><span id="eraIndex">序幕 · PROLOGUE</span><span class="dot" aria-hidden="true"></span><span id="eraEn">The Pelican Test</span></p>
+          <h2 class="now__title" id="eraTitle">序幕 · 鹈鹕骑行艺术通史</h2>
+        </div>
+        <div class="now__clock" aria-label="时间读数">
+          <span class="clock__current" id="timeCurrent">00:00.000</span>
+          <span class="clock__sep" aria-hidden="true">/</span>
+          <span class="clock__total" id="timeTotal">02:23.000</span>
+        </div>
+      </section>
+
+      <section class="transport" id="transport" aria-label="播放与导出控制">
+        <div class="transport__row">
+          <button class="play" id="playButton" type="button" aria-label="播放" aria-keyshortcuts="Space" title="播放（空格）" disabled>
+            <svg class="icon icon--play" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8.5 5.4v13.2L19.4 12z"/></svg>
+            <svg class="icon icon--pause" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.4 5h3.4v14H7.4zM13.2 5h3.4v14h-3.4z"/></svg>
+            <span class="sr-only" id="playLabel">播放</span>
+          </button>
+          <div class="transport__scrub">
+            <div class="chapter-rail" id="chapterRail" role="group" aria-label="年代章节（点击跳转）" hidden></div>
+            <input class="scrubber" id="scrubber" type="range" min="0" max="143" step="0.001" value="0" aria-label="播放进度（秒）" aria-valuetext="00:00.000" disabled>
+          </div>
+          <button class="ghost-button" id="muteButton" type="button" aria-label="静音" aria-pressed="false" aria-keyshortcuts="M" title="静音（M）" disabled>
+            <svg class="icon icon--sound" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5h3.4L12 5.6v12.8l-4.6-3.9H4z"/><path d="M15.4 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M17.9 6.7a7.6 7.6 0 0 1 0 10.6"/></svg>
+            <svg class="icon icon--muted" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5h3.4L12 5.6v12.8l-4.6-3.9H4z"/><path d="m15.6 9.4 5.2 5.2M20.8 9.4l-5.2 5.2"/></svg>
+            <span class="sound-label" id="muteLabel">静音</span>
+          </button>
+          <span class="audio-chip" id="audioChip" data-state="idle" title="程序合成配乐状态"><i aria-hidden="true"></i><span id="audioNote">配乐待启</span></span>
+          <span class="play-state" id="playState" data-state="loading" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="playStateText">载入中</span></span>
+        </div>
+        <div class="transport__record">
+          <button class="record-button" id="recordButton" type="button" data-recording="false" disabled>
+            <span class="record-button__dot" aria-hidden="true"></span>
+            <span id="recordLabel">录制并导出 WebM 视频</span>
+          </button>
+          <a class="download-link" id="downloadLink" href="#" download hidden>再次下载</a>
+          <p class="record-note" id="recordNote" role="status" aria-live="polite" data-tone="idle">从片头重新播放并实时录制全片 2:23：1920×1080 画面与程序合成配乐，完成后自动下载 pelican-test.webm。</p>
+        </div>
+        <div class="record-meter" id="recordMeter" role="progressbar" aria-label="录制进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span class="record-meter__fill" id="recordMeterFill"></span></div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <ul class="keys" aria-label="键盘快捷键">
+        <li><kbd>空格</kbd><span>播放 / 暂停</span></li>
+        <li><kbd>←</kbd><kbd>→</kbd><span>逐帧</span></li>
+        <li><kbd>Shift</kbd><span class="key-plus">+</span><kbd>← →</kbd><span>±0.5 秒</span></li>
+        <li><kbd>M</kbd><span>静音</span></li>
+      </ul>
+      <p class="foot__note">纯函数逐帧渲染 · 程序合成配乐 · 无外部素材</p>
+    </footer>
+  </div>
+
+  <noscript>
+    <p style="margin:24px;color:#f1e8d4;font-family:serif">本成片播放页需要启用 JavaScript 才能渲染画面与播放配乐。</p>
+  </noscript>
+  <script type="module" src="./src/player/main.js"></script>
+</body>
+</html>

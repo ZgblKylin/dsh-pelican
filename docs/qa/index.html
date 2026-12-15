@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《鹈鹕测试》 · 成片质检接触表索引</title>
+  <style>
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #0d1612; }
+body { color: #f0e8d8; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.sheet { position: relative; overflow: hidden; padding: 48px 52px 38px; background: radial-gradient(120% 55% at 50% 0%, #1c3028 0%, #101b16 55%, #0b1410 100%); }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid rgba(240, 232, 216, 0.22); }
+.eyebrow { margin: 0 0 10px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #d8a760; }
+h1 { margin: 0; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC", "SimSun", "Noto Serif SC", serif; font-weight: 600; font-size: 44px; letter-spacing: 0.03em; line-height: 1.12; }
+h1 em { font-style: italic; font-weight: 400; color: #e7c893; }
+.meta { margin: 0; text-align: right; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.8; color: rgba(240, 232, 216, 0.7); white-space: nowrap; }
+.meta strong { color: #e7c893; font-weight: 600; }
+.lede { margin: 0 0 22px; max-width: 1900px; font-size: 16px; line-height: 1.75; color: rgba(240, 232, 216, 0.8); }
+.lede b { color: #f4ead4; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 22px; padding: 12px 18px; border: 1px solid rgba(216, 167, 96, 0.3); border-radius: 10px; background: rgba(216, 167, 96, 0.06); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; color: rgba(240, 232, 216, 0.78); }
+.legend b { color: #e7c893; font-weight: 600; }
+.cols { display: grid; gap: 26px 24px; }
+.cols--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { margin: 0; border: 1px solid rgba(240, 232, 216, 0.2); border-radius: 10px; overflow: hidden; background: #15221d; box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.8); }
+.tile__img { display: block; width: 100%; height: auto; line-height: 0; background: #000; }
+.tile__cap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.5; color: rgba(240, 232, 216, 0.72); }
+.tile__zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 15px; font-weight: 600; color: #f3ead7; letter-spacing: 0.01em; }
+.tile__en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 14px; color: rgba(240, 232, 216, 0.6); }
+.tile__era { color: #e7c893; }
+.tile__grow { flex: 1; }
+a { color: #8fd5cc; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.badge { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 7px; border: 1px solid rgba(216, 167, 96, 0.62); border-radius: 999px; color: #e7c893; font-size: 11px; letter-spacing: 0.05em; }
+.mono { font-family: Consolas, "Cascadia Mono", Menlo, monospace; }
+.muted { color: rgba(240, 232, 216, 0.5); }
+.section-title { display: flex; align-items: baseline; gap: 14px; margin: 34px 0 16px; padding-bottom: 8px; border-bottom: 1px solid rgba(240, 232, 216, 0.14); font-family: "Palatino Linotype", Georgia, "Songti SC", "SimSun", serif; font-size: 24px; font-weight: 600; color: #f3ead7; }
+.section-title small { font-family: Consolas, Menlo, monospace; font-size: 12px; font-weight: 400; letter-spacing: 0.12em; color: rgba(240, 232, 216, 0.48); text-transform: uppercase; }
+.foot { display: flex; justify-content: space-between; gap: 24px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgba(240, 232, 216, 0.16); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(240, 232, 216, 0.46); }
+
+    .sheet { width: 1400px; }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="head">
+      <div>
+        <p class="eyebrow">Pelican Test · QA Sheets Index</p>
+        <h1>成片质检 <em>接触表</em></h1>
+      </div>
+      <p class="meta">来源指纹 70ae66d4a8<br>2026-12-15 19:14:18 UTC</p>
+    </header>
+    <p class="lede">以下接触表全部由根播放页 window.__PELICAN_FILM__.setTime(t) 驱动 renderAt(t) 在无头 Chrome 中逐帧真实渲染并截取，未使用任何静态素材或占位帧。</p>
+    <section class="stack">
+      <h2 class="section-title">接触表 <small>Contact Sheets</small></h2>
+      <ul class="mono" style="line-height:2;font-size:15px">
+      <li><a href="previews-contact-sheet.html">previews-contact-sheet.html</a> · <a href="previews-contact-sheet.png">previews-contact-sheet.png</a></li>
+      <li><a href="scroll-contact-sheet.html">scroll-contact-sheet.html</a> · <a href="scroll-contact-sheet.png">scroll-contact-sheet.png</a></li>
+      <li><a href="boundaries-contact-sheet.html">boundaries-contact-sheet.html</a> · <a href="boundaries-contact-sheet.png">boundaries-contact-sheet.png</a></li>
+      <li><a href="outro-contact-sheet.html">outro-contact-sheet.html</a> · <a href="outro-contact-sheet.png">outro-contact-sheet.png</a></li>
+      </ul>
+      <p class="lede" style="margin-top:18px">逐格帧与自动检查结果见 <a href="qa-report.md">qa-report.md</a> / <a href="qa-report.json">qa-report.json</a>。本次运行：previews, scroll, boundaries, outro。</p>
+    </section>
+    <footer class="foot"><span>QA · Contact Sheets Index</span><span>renderAt(t) · deterministic</span></footer>
+  </main>
+</body>
+</html>

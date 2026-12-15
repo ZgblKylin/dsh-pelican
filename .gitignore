@@ -1,0 +1,11 @@
+# 依赖与本地临时产物
+node_modules/
+.artifacts/
+.playwright-mcp/
+captures/
+out/
+
+# 操作系统与编辑器
+.DS_Store
+Thumbs.db
+*.log

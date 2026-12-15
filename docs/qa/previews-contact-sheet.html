@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《鹈鹕测试》 · 21 版块代表帧接触表</title>
+  <style>
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #0d1612; }
+body { color: #f0e8d8; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.sheet { position: relative; overflow: hidden; padding: 48px 52px 38px; background: radial-gradient(120% 55% at 50% 0%, #1c3028 0%, #101b16 55%, #0b1410 100%); }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid rgba(240, 232, 216, 0.22); }
+.eyebrow { margin: 0 0 10px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #d8a760; }
+h1 { margin: 0; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC", "SimSun", "Noto Serif SC", serif; font-weight: 600; font-size: 44px; letter-spacing: 0.03em; line-height: 1.12; }
+h1 em { font-style: italic; font-weight: 400; color: #e7c893; }
+.meta { margin: 0; text-align: right; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.8; color: rgba(240, 232, 216, 0.7); white-space: nowrap; }
+.meta strong { color: #e7c893; font-weight: 600; }
+.lede { margin: 0 0 22px; max-width: 1900px; font-size: 16px; line-height: 1.75; color: rgba(240, 232, 216, 0.8); }
+.lede b { color: #f4ead4; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 22px; padding: 12px 18px; border: 1px solid rgba(216, 167, 96, 0.3); border-radius: 10px; background: rgba(216, 167, 96, 0.06); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; color: rgba(240, 232, 216, 0.78); }
+.legend b { color: #e7c893; font-weight: 600; }
+.cols { display: grid; gap: 26px 24px; }
+.cols--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { margin: 0; border: 1px solid rgba(240, 232, 216, 0.2); border-radius: 10px; overflow: hidden; background: #15221d; box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.8); }
+.tile__img { display: block; width: 100%; height: auto; line-height: 0; background: #000; }
+.tile__cap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.5; color: rgba(240, 232, 216, 0.72); }
+.tile__zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 15px; font-weight: 600; color: #f3ead7; letter-spacing: 0.01em; }
+.tile__en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 14px; color: rgba(240, 232, 216, 0.6); }
+.tile__era { color: #e7c893; }
+.tile__grow { flex: 1; }
+a { color: #8fd5cc; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.badge { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 7px; border: 1px solid rgba(216, 167, 96, 0.62); border-radius: 999px; color: #e7c893; font-size: 11px; letter-spacing: 0.05em; }
+.mono { font-family: Consolas, "Cascadia Mono", Menlo, monospace; }
+.muted { color: rgba(240, 232, 216, 0.5); }
+.section-title { display: flex; align-items: baseline; gap: 14px; margin: 34px 0 16px; padding-bottom: 8px; border-bottom: 1px solid rgba(240, 232, 216, 0.14); font-family: "Palatino Linotype", Georgia, "Songti SC", "SimSun", serif; font-size: 24px; font-weight: 600; color: #f3ead7; }
+.section-title small { font-family: Consolas, Menlo, monospace; font-size: 12px; font-weight: 400; letter-spacing: 0.12em; color: rgba(240, 232, 216, 0.48); text-transform: uppercase; }
+.foot { display: flex; justify-content: space-between; gap: 24px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgba(240, 232, 216, 0.16); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(240, 232, 216, 0.46); }
+
+    .sheet { width: 1960px; }
+.tile__sub { margin-top: -7px; padding: 0 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; line-height: 1.5; color: rgba(240, 232, 216, 0.52); }
+.colhead { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 8px; }
+.colhead b { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 14px; font-weight: 600; color: #e7c893; letter-spacing: 0.02em; }
+.colhead span { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; color: rgba(240, 232, 216, 0.5); }
+.rowlabel { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 4px 4px 4px 14px; border-left: 3px solid rgba(216, 167, 96, 0.55); }
+.rowlabel .zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 20px; font-weight: 600; line-height: 1.3; color: #f3ead7; letter-spacing: 0.01em; }
+.rowlabel .en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 13px; line-height: 1.35; color: rgba(240, 232, 216, 0.6); }
+.rowlabel .meta { text-align: left; white-space: normal; font-size: 12px; line-height: 1.5; }
+.rowlabel .bignum { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 15px; font-weight: 600; color: #e7c893; }
+.rowlabel.boundary .zh { font-size: 16px; }
+.gridrow { display: grid; gap: 12px; align-items: stretch; margin-bottom: 14px; }
+.gridrow--scroll { grid-template-columns: 218px repeat(5, minmax(0, 1fr)); }
+.gridrow--boundary { grid-template-columns: 236px repeat(3, minmax(0, 1fr)); }
+.gridhead { margin-bottom: 10px; align-items: end; }
+.gridhead .spacer { }
+.arrow { color: #e7c893; padding: 0 4px; }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="head">
+      <div>
+        <p class="eyebrow">Pelican Test · QA Plate 01 · 21 Previews</p>
+        <h1>21 个时代 <em>代表帧</em></h1>
+      </div>
+      <p class="meta">21 张 · 1920 × 1080<br>来源指纹 70ae66d4a8<br>2026-12-15 19:14:18 UTC</p>
+    </header>
+    <p class="lede">每格由根播放页 <b>renderAt(t)</b> 在无头 Chrome 中实时渲染，取该版块的代表定格时刻 <b>t = start + stillLocal</b>（stillLocal 来自 timeline.PANELS）；点击图片可查看 1920×1080 原图。</p>
+    <div class="legend"><span><b>21</b> 个版块</span><span><b>t</b> = panel.start + stillLocal</span><span>画幅 <b>1920 × 1080</b></span><span>帧文件位于 <b>previews/</b></span></div>
+    <section class="cols cols--3">
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/01-cave.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/01-cave.png" alt="01 撒哈拉岩画 · Tassili Rock Art · 约前4000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">01</span>
+    <span class="tile__zh">撒哈拉岩画</span>
+    <span class="tile__era">约前4000</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Tassili Rock Art</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 8.000 s · <a href="../../.artifacts/qa-full/previews/01-cave.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/02-egypt.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/02-egypt.png" alt="02 古埃及壁画 · Egyptian Tomb Mural · 约前1300" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">02</span>
+    <span class="tile__zh">古埃及壁画</span>
+    <span class="tile__era">约前1300</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Egyptian Tomb Mural</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 14.000 s · <a href="../../.artifacts/qa-full/previews/02-egypt.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/03-han.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/03-han.png" alt="03 汉画像石拓片 · Han Stone Relief Rubbing · 约100" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">03</span>
+    <span class="tile__zh">汉画像石拓片</span>
+    <span class="tile__era">约100</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Han Stone Relief Rubbing</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 20.000 s · <a href="../../.artifacts/qa-full/previews/03-han.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/04-tang.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/04-tang.png" alt="04 唐代白描 · Tang Baimiao Line Drawing · 约750" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">04</span>
+    <span class="tile__zh">唐代白描</span>
+    <span class="tile__era">约750</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Tang Baimiao Line Drawing</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 26.000 s · <a href="../../.artifacts/qa-full/previews/04-tang.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/05-song.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/05-song.png" alt="05 宋代青绿水墨山水 · Song Blue-Green Landscape · 约1000" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">05</span>
+    <span class="tile__zh">宋代青绿水墨山水</span>
+    <span class="tile__era">约1000</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Song Blue-Green Landscape</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 2.00 s · t 31.000 s · <a href="../../.artifacts/qa-full/previews/05-song.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/06-qingming.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/06-qingming.png" alt="06 清明上河图 · Along the River During Qingming · 约1100" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">06</span>
+    <span class="tile__zh">清明上河图</span>
+    <span class="tile__era">约1100</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Along the River During Qingming</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 38.000 s · <a href="../../.artifacts/qa-full/previews/06-qingming.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/07-maya.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/07-maya.png" alt="07 玛雅抄本 · Maya Codex · 约1200" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">07</span>
+    <span class="tile__zh">玛雅抄本</span>
+    <span class="tile__era">约1200</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Maya Codex</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 44.000 s · <a href="../../.artifacts/qa-full/previews/07-maya.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/08-mughal.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/08-mughal.png" alt="08 莫卧儿细密画 · Mughal Miniature · 约1600" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">08</span>
+    <span class="tile__zh">莫卧儿细密画</span>
+    <span class="tile__era">约1600</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Mughal Miniature</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 50.000 s · <a href="../../.artifacts/qa-full/previews/08-mughal.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/09-bada.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/09-bada.png" alt="09 八大山人写意 · Bada Shanren Ink Improvisation · 约1690" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">09</span>
+    <span class="tile__zh">八大山人写意</span>
+    <span class="tile__era">约1690</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Bada Shanren Ink Improvisation</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 56.000 s · <a href="../../.artifacts/qa-full/previews/09-bada.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/10-wayang.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/10-wayang.png" alt="10 爪哇皮影戏 · Wayang Kulit Shadow Puppetry · 约1800" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">10</span>
+    <span class="tile__zh">爪哇皮影戏</span>
+    <span class="tile__era">约1800</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Wayang Kulit Shadow Puppetry</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 62.000 s · <a href="../../.artifacts/qa-full/previews/10-wayang.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/11-ukiyoe.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/11-ukiyoe.png" alt="11 日本浮世绘 · Ukiyo-e: Tōkaidō Road · 1830s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">11</span>
+    <span class="tile__zh">日本浮世绘</span>
+    <span class="tile__era">1830s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Ukiyo-e: Tōkaidō Road</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 68.000 s · <a href="../../.artifacts/qa-full/previews/11-ukiyoe.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/12-vangogh.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/12-vangogh.png" alt="12 梵高《星月夜》 · Van Gogh: The Starry Night · 1889" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">12</span>
+    <span class="tile__zh">梵高《星月夜》</span>
+    <span class="tile__era">1889</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Van Gogh: The Starry Night</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 74.000 s · <a href="../../.artifacts/qa-full/previews/12-vangogh.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/13-scream.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/13-scream.png" alt="13 蒙克《呐喊》 · Munch: The Scream · 1893" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">13</span>
+    <span class="tile__zh">蒙克《呐喊》</span>
+    <span class="tile__era">1893</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Munch: The Scream</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 80.000 s · <a href="../../.artifacts/qa-full/previews/13-scream.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/14-bauhaus.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/14-bauhaus.png" alt="14 包豪斯几何现代主义 · Bauhaus Geometric Modernism · 1919–1920s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">14</span>
+    <span class="tile__zh">包豪斯几何现代主义</span>
+    <span class="tile__era">1919–1920s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Bauhaus Geometric Modernism</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 1.50 s · t 84.500 s · <a href="../../.artifacts/qa-full/previews/14-bauhaus.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/15-nosferatu.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/15-nosferatu.png" alt="15 《诺斯费拉图》 · Nosferatu: Shadow Play · 1922" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">15</span>
+    <span class="tile__zh">《诺斯费拉图》</span>
+    <span class="tile__era">1922</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Nosferatu: Shadow Play</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 92.000 s · <a href="../../.artifacts/qa-full/previews/15-nosferatu.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/16-oscilloscope.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/16-oscilloscope.png" alt="16 示波器矢量图 · Oscilloscope Vector Display · 1950s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">16</span>
+    <span class="tile__zh">示波器矢量图</span>
+    <span class="tile__era">1950s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Oscilloscope Vector Display</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 1.50 s · t 96.500 s · <a href="../../.artifacts/qa-full/previews/16-oscilloscope.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/17-pixel.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/17-pixel.png" alt="17 8-bit 复古像素游戏 · 8-bit Retro Pixel Game · 1980s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">17</span>
+    <span class="tile__zh">8-bit 复古像素游戏</span>
+    <span class="tile__era">1980s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">8-bit Retro Pixel Game</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 104.000 s · <a href="../../.artifacts/qa-full/previews/17-pixel.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/18-chat.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/18-chat.png" alt="18 早期聊天窗口 · Early Chat Messenger · 2000s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">18</span>
+    <span class="tile__zh">早期聊天窗口</span>
+    <span class="tile__era">2000s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Early Chat Messenger</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 4.50 s · t 111.500 s · <a href="../../.artifacts/qa-full/previews/18-chat.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/19-vaporwave.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/19-vaporwave.png" alt="19 蒸汽波 · Vaporwave · 2010s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">19</span>
+    <span class="tile__zh">蒸汽波</span>
+    <span class="tile__era">2010s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Vaporwave</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 2.00 s · t 115.000 s · <a href="../../.artifacts/qa-full/previews/19-vaporwave.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/20-shortvideo.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/20-shortvideo.png" alt="20 竖屏短视频 · Short-Form Vertical Video · 2020s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">20</span>
+    <span class="tile__zh">竖屏短视频</span>
+    <span class="tile__era">2020s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Short-Form Vertical Video</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 3.00 s · t 122.000 s · <a href="../../.artifacts/qa-full/previews/20-shortvideo.png">1920×1080 原图</a></div>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/previews/21-svg.png"><img class="tile__img" src="../../.artifacts/qa-full/previews/21-svg.png" alt="21 现代极简 SVG 矢量与代码线框 · Living SVG &amp; Code Wireframe · 2020s" width="1920" height="1080"></a>
+  <figcaption class="tile__cap">
+    <span class="badge">21</span>
+    <span class="tile__zh">现代极简 SVG 矢量与代码线框</span>
+    <span class="tile__era">2020s</span>
+    <span class="tile__grow"></span>
+    <span class="tile__en">Living SVG &amp; Code Wireframe</span>
+  </figcaption>
+  <div class="tile__sub">代表定格 · local 4.50 s · t 129.500 s · <a href="../../.artifacts/qa-full/previews/21-svg.png">1920×1080 原图</a></div>
+</figure>
+    </section>
+    <footer class="foot"><span>QA 01 · 21 Previews</span><span>renderAt(t) · 1920×1080 · deterministic</span></footer>
+  </main>
+</body>
+</html>

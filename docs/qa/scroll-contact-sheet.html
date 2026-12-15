@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>《鹈鹕测试》 · 21×5 卷轴位移对比接触表</title>
+  <style>
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #0d1612; }
+body { color: #f0e8d8; font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.sheet { position: relative; overflow: hidden; padding: 48px 52px 38px; background: radial-gradient(120% 55% at 50% 0%, #1c3028 0%, #101b16 55%, #0b1410 100%); }
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 20px; margin-bottom: 26px; border-bottom: 1px solid rgba(240, 232, 216, 0.22); }
+.eyebrow { margin: 0 0 10px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #d8a760; }
+h1 { margin: 0; font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, "Songti SC", "SimSun", "Noto Serif SC", serif; font-weight: 600; font-size: 44px; letter-spacing: 0.03em; line-height: 1.12; }
+h1 em { font-style: italic; font-weight: 400; color: #e7c893; }
+.meta { margin: 0; text-align: right; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.8; color: rgba(240, 232, 216, 0.7); white-space: nowrap; }
+.meta strong { color: #e7c893; font-weight: 600; }
+.lede { margin: 0 0 22px; max-width: 1900px; font-size: 16px; line-height: 1.75; color: rgba(240, 232, 216, 0.8); }
+.lede b { color: #f4ead4; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; margin: 0 0 22px; padding: 12px 18px; border: 1px solid rgba(216, 167, 96, 0.3); border-radius: 10px; background: rgba(216, 167, 96, 0.06); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; color: rgba(240, 232, 216, 0.78); }
+.legend b { color: #e7c893; font-weight: 600; }
+.cols { display: grid; gap: 26px 24px; }
+.cols--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cols--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile { margin: 0; border: 1px solid rgba(240, 232, 216, 0.2); border-radius: 10px; overflow: hidden; background: #15221d; box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.8); }
+.tile__img { display: block; width: 100%; height: auto; line-height: 0; background: #000; }
+.tile__cap { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 13px; line-height: 1.5; color: rgba(240, 232, 216, 0.72); }
+.tile__zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 15px; font-weight: 600; color: #f3ead7; letter-spacing: 0.01em; }
+.tile__en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 14px; color: rgba(240, 232, 216, 0.6); }
+.tile__era { color: #e7c893; }
+.tile__grow { flex: 1; }
+a { color: #8fd5cc; text-decoration: none; }
+a:hover { text-decoration: underline; }
+.badge { display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 7px; border: 1px solid rgba(216, 167, 96, 0.62); border-radius: 999px; color: #e7c893; font-size: 11px; letter-spacing: 0.05em; }
+.mono { font-family: Consolas, "Cascadia Mono", Menlo, monospace; }
+.muted { color: rgba(240, 232, 216, 0.5); }
+.section-title { display: flex; align-items: baseline; gap: 14px; margin: 34px 0 16px; padding-bottom: 8px; border-bottom: 1px solid rgba(240, 232, 216, 0.14); font-family: "Palatino Linotype", Georgia, "Songti SC", "SimSun", serif; font-size: 24px; font-weight: 600; color: #f3ead7; }
+.section-title small { font-family: Consolas, Menlo, monospace; font-size: 12px; font-weight: 400; letter-spacing: 0.12em; color: rgba(240, 232, 216, 0.48); text-transform: uppercase; }
+.foot { display: flex; justify-content: space-between; gap: 24px; margin-top: 30px; padding-top: 14px; border-top: 1px solid rgba(240, 232, 216, 0.16); font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(240, 232, 216, 0.46); }
+
+    .sheet { width: 2760px; }
+.tile__sub { margin-top: -7px; padding: 0 14px 12px; font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 12px; line-height: 1.5; color: rgba(240, 232, 216, 0.52); }
+.colhead { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 8px; }
+.colhead b { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 14px; font-weight: 600; color: #e7c893; letter-spacing: 0.02em; }
+.colhead span { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 11px; color: rgba(240, 232, 216, 0.5); }
+.rowlabel { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 4px 4px 4px 14px; border-left: 3px solid rgba(216, 167, 96, 0.55); }
+.rowlabel .zh { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; font-size: 20px; font-weight: 600; line-height: 1.3; color: #f3ead7; letter-spacing: 0.01em; }
+.rowlabel .en { font-family: "Palatino Linotype", Georgia, serif; font-style: italic; font-size: 13px; line-height: 1.35; color: rgba(240, 232, 216, 0.6); }
+.rowlabel .meta { text-align: left; white-space: normal; font-size: 12px; line-height: 1.5; }
+.rowlabel .bignum { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 15px; font-weight: 600; color: #e7c893; }
+.rowlabel.boundary .zh { font-size: 16px; }
+.gridrow { display: grid; gap: 12px; align-items: stretch; margin-bottom: 14px; }
+.gridrow--scroll { grid-template-columns: 218px repeat(5, minmax(0, 1fr)); }
+.gridrow--boundary { grid-template-columns: 236px repeat(3, minmax(0, 1fr)); }
+.gridhead { margin-bottom: 10px; align-items: end; }
+.gridhead .spacer { }
+.arrow { color: #e7c893; padding: 0 4px; }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header class="head">
+      <div>
+        <p class="eyebrow">Pelican Test · QA Plate 02 · Scroll Parallax</p>
+        <h1>21 × 5 <em>卷轴位移</em>接触表</h1>
+      </div>
+      <p class="meta">105 格 · 21 版块 × 5 时刻<br>来源指纹 70ae66d4a8<br>2026-12-15 19:14:18 UTC</p>
+    </header>
+    <p class="lede">每行一个版块，五列依次取版块内 <b>local = 0.15 / 1.50 / 3.00 / 4.50 / 5.85 s</b>，全局 <b>t = panel.start + local</b>，全部由 renderAt(t) 实时渲染。中心列 local = 3.00 s 时舞台 dx = 0，左右两列分别显示入场与出场的卷轴位移。</p>
+    <div class="legend"><span><b>local</b> = t − panel.start</span><span><b>dx</b> = SCROLL_SPEED × (3 − local)</span><span>SCROLL_SPEED <b>296.2967</b> 逻辑 px/s</span><span>行列对应 <b>21 版块 × 5 时刻 = 105 格</b></span></div>
+<div class="gridrow gridrow--scroll gridhead"><div class="spacer"></div><div class="colhead"><b>local 0.15 s</b><span>入场侧 · dx +844.4 px（逻辑 px）</span></div><div class="colhead"><b>local 1.50 s</b><span>入场侧 · dx +444.4 px（逻辑 px）</span></div><div class="colhead"><b>local 3.00 s</b><span>居中 · dx 0（逻辑 px）</span></div><div class="colhead"><b>local 4.50 s</b><span>出场侧 · dx −444.4 px（逻辑 px）</span></div><div class="colhead"><b>local 5.85 s</b><span>出场侧 · dx −844.4 px（逻辑 px）</span></div></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">01</span><span class="mono muted" style="font-size:11px">CAVE</span></div>
+  <div class="zh">撒哈拉岩画</div>
+  <div class="en">Tassili Rock Art</div>
+  <div class="meta">约前4000 · start 5.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/01-cave-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/01-cave-l0.15.png" alt="01 撒哈拉岩画 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 5.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/01-cave-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/01-cave-l1.50.png" alt="01 撒哈拉岩画 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 6.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/01-cave-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/01-cave-l3.00.png" alt="01 撒哈拉岩画 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 8.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/01-cave-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/01-cave-l4.50.png" alt="01 撒哈拉岩画 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 9.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/01-cave-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/01-cave-l5.85.png" alt="01 撒哈拉岩画 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 10.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">02</span><span class="mono muted" style="font-size:11px">EGYPT</span></div>
+  <div class="zh">古埃及壁画</div>
+  <div class="en">Egyptian Tomb Mural</div>
+  <div class="meta">约前1300 · start 11.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/02-egypt-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/02-egypt-l0.15.png" alt="02 古埃及壁画 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 11.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/02-egypt-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/02-egypt-l1.50.png" alt="02 古埃及壁画 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 12.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/02-egypt-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/02-egypt-l3.00.png" alt="02 古埃及壁画 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 14.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/02-egypt-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/02-egypt-l4.50.png" alt="02 古埃及壁画 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 15.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/02-egypt-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/02-egypt-l5.85.png" alt="02 古埃及壁画 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 16.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">03</span><span class="mono muted" style="font-size:11px">HAN</span></div>
+  <div class="zh">汉画像石拓片</div>
+  <div class="en">Han Stone Relief Rubbing</div>
+  <div class="meta">约100 · start 17.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/03-han-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/03-han-l0.15.png" alt="03 汉画像石拓片 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 17.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/03-han-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/03-han-l1.50.png" alt="03 汉画像石拓片 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 18.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/03-han-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/03-han-l3.00.png" alt="03 汉画像石拓片 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 20.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/03-han-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/03-han-l4.50.png" alt="03 汉画像石拓片 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 21.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/03-han-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/03-han-l5.85.png" alt="03 汉画像石拓片 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 22.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">04</span><span class="mono muted" style="font-size:11px">TANG</span></div>
+  <div class="zh">唐代白描</div>
+  <div class="en">Tang Baimiao Line Drawing</div>
+  <div class="meta">约750 · start 23.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/04-tang-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/04-tang-l0.15.png" alt="04 唐代白描 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 23.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/04-tang-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/04-tang-l1.50.png" alt="04 唐代白描 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 24.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/04-tang-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/04-tang-l3.00.png" alt="04 唐代白描 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 26.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/04-tang-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/04-tang-l4.50.png" alt="04 唐代白描 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 27.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/04-tang-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/04-tang-l5.85.png" alt="04 唐代白描 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 28.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">05</span><span class="mono muted" style="font-size:11px">SONG</span></div>
+  <div class="zh">宋代青绿水墨山水</div>
+  <div class="en">Song Blue-Green Landscape</div>
+  <div class="meta">约1000 · start 29.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/05-song-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/05-song-l0.15.png" alt="05 宋代青绿水墨山水 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 29.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/05-song-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/05-song-l1.50.png" alt="05 宋代青绿水墨山水 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 30.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/05-song-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/05-song-l3.00.png" alt="05 宋代青绿水墨山水 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 32.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/05-song-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/05-song-l4.50.png" alt="05 宋代青绿水墨山水 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 33.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/05-song-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/05-song-l5.85.png" alt="05 宋代青绿水墨山水 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 34.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">06</span><span class="mono muted" style="font-size:11px">QINGMING</span></div>
+  <div class="zh">清明上河图</div>
+  <div class="en">Along the River During Qingming</div>
+  <div class="meta">约1100 · start 35.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/06-qingming-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/06-qingming-l0.15.png" alt="06 清明上河图 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 35.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/06-qingming-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/06-qingming-l1.50.png" alt="06 清明上河图 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 36.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/06-qingming-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/06-qingming-l3.00.png" alt="06 清明上河图 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 38.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/06-qingming-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/06-qingming-l4.50.png" alt="06 清明上河图 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 39.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/06-qingming-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/06-qingming-l5.85.png" alt="06 清明上河图 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 40.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">07</span><span class="mono muted" style="font-size:11px">MAYA</span></div>
+  <div class="zh">玛雅抄本</div>
+  <div class="en">Maya Codex</div>
+  <div class="meta">约1200 · start 41.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/07-maya-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/07-maya-l0.15.png" alt="07 玛雅抄本 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 41.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/07-maya-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/07-maya-l1.50.png" alt="07 玛雅抄本 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 42.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/07-maya-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/07-maya-l3.00.png" alt="07 玛雅抄本 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 44.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/07-maya-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/07-maya-l4.50.png" alt="07 玛雅抄本 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 45.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/07-maya-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/07-maya-l5.85.png" alt="07 玛雅抄本 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 46.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">08</span><span class="mono muted" style="font-size:11px">MUGHAL</span></div>
+  <div class="zh">莫卧儿细密画</div>
+  <div class="en">Mughal Miniature</div>
+  <div class="meta">约1600 · start 47.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/08-mughal-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/08-mughal-l0.15.png" alt="08 莫卧儿细密画 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 47.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/08-mughal-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/08-mughal-l1.50.png" alt="08 莫卧儿细密画 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 48.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/08-mughal-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/08-mughal-l3.00.png" alt="08 莫卧儿细密画 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 50.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/08-mughal-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/08-mughal-l4.50.png" alt="08 莫卧儿细密画 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 51.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/08-mughal-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/08-mughal-l5.85.png" alt="08 莫卧儿细密画 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 52.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">09</span><span class="mono muted" style="font-size:11px">BADA</span></div>
+  <div class="zh">八大山人写意</div>
+  <div class="en">Bada Shanren Ink Improvisation</div>
+  <div class="meta">约1690 · start 53.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/09-bada-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/09-bada-l0.15.png" alt="09 八大山人写意 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 53.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/09-bada-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/09-bada-l1.50.png" alt="09 八大山人写意 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 54.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/09-bada-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/09-bada-l3.00.png" alt="09 八大山人写意 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 56.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/09-bada-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/09-bada-l4.50.png" alt="09 八大山人写意 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 57.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/09-bada-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/09-bada-l5.85.png" alt="09 八大山人写意 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 58.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">10</span><span class="mono muted" style="font-size:11px">WAYANG</span></div>
+  <div class="zh">爪哇皮影戏</div>
+  <div class="en">Wayang Kulit Shadow Puppetry</div>
+  <div class="meta">约1800 · start 59.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/10-wayang-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/10-wayang-l0.15.png" alt="10 爪哇皮影戏 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 59.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/10-wayang-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/10-wayang-l1.50.png" alt="10 爪哇皮影戏 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 60.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/10-wayang-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/10-wayang-l3.00.png" alt="10 爪哇皮影戏 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 62.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/10-wayang-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/10-wayang-l4.50.png" alt="10 爪哇皮影戏 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 63.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/10-wayang-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/10-wayang-l5.85.png" alt="10 爪哇皮影戏 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 64.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">11</span><span class="mono muted" style="font-size:11px">UKIYOE</span></div>
+  <div class="zh">日本浮世绘</div>
+  <div class="en">Ukiyo-e: Tōkaidō Road</div>
+  <div class="meta">1830s · start 65.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l0.15.png" alt="11 日本浮世绘 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 65.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l1.50.png" alt="11 日本浮世绘 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 66.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l3.00.png" alt="11 日本浮世绘 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 68.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l4.50.png" alt="11 日本浮世绘 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 69.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/11-ukiyoe-l5.85.png" alt="11 日本浮世绘 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 70.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">12</span><span class="mono muted" style="font-size:11px">VANGOGH</span></div>
+  <div class="zh">梵高《星月夜》</div>
+  <div class="en">Van Gogh: The Starry Night</div>
+  <div class="meta">1889 · start 71.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/12-vangogh-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/12-vangogh-l0.15.png" alt="12 梵高《星月夜》 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 71.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/12-vangogh-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/12-vangogh-l1.50.png" alt="12 梵高《星月夜》 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 72.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/12-vangogh-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/12-vangogh-l3.00.png" alt="12 梵高《星月夜》 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 74.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/12-vangogh-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/12-vangogh-l4.50.png" alt="12 梵高《星月夜》 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 75.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/12-vangogh-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/12-vangogh-l5.85.png" alt="12 梵高《星月夜》 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 76.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">13</span><span class="mono muted" style="font-size:11px">SCREAM</span></div>
+  <div class="zh">蒙克《呐喊》</div>
+  <div class="en">Munch: The Scream</div>
+  <div class="meta">1893 · start 77.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/13-scream-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/13-scream-l0.15.png" alt="13 蒙克《呐喊》 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 77.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/13-scream-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/13-scream-l1.50.png" alt="13 蒙克《呐喊》 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 78.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/13-scream-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/13-scream-l3.00.png" alt="13 蒙克《呐喊》 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 80.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/13-scream-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/13-scream-l4.50.png" alt="13 蒙克《呐喊》 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 81.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/13-scream-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/13-scream-l5.85.png" alt="13 蒙克《呐喊》 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 82.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">14</span><span class="mono muted" style="font-size:11px">BAUHAUS</span></div>
+  <div class="zh">包豪斯几何现代主义</div>
+  <div class="en">Bauhaus Geometric Modernism</div>
+  <div class="meta">1919–1920s · start 83.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l0.15.png" alt="14 包豪斯几何现代主义 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 83.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l1.50.png" alt="14 包豪斯几何现代主义 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 84.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l3.00.png" alt="14 包豪斯几何现代主义 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 86.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l4.50.png" alt="14 包豪斯几何现代主义 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 87.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/14-bauhaus-l5.85.png" alt="14 包豪斯几何现代主义 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 88.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">15</span><span class="mono muted" style="font-size:11px">NOSFERATU</span></div>
+  <div class="zh">《诺斯费拉图》</div>
+  <div class="en">Nosferatu: Shadow Play</div>
+  <div class="meta">1922 · start 89.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l0.15.png" alt="15 《诺斯费拉图》 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 89.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l1.50.png" alt="15 《诺斯费拉图》 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 90.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l3.00.png" alt="15 《诺斯费拉图》 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 92.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l4.50.png" alt="15 《诺斯费拉图》 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 93.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/15-nosferatu-l5.85.png" alt="15 《诺斯费拉图》 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 94.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">16</span><span class="mono muted" style="font-size:11px">OSCILLOSCOPE</span></div>
+  <div class="zh">示波器矢量图</div>
+  <div class="en">Oscilloscope Vector Display</div>
+  <div class="meta">1950s · start 95.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l0.15.png" alt="16 示波器矢量图 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 95.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l1.50.png" alt="16 示波器矢量图 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 96.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l3.00.png" alt="16 示波器矢量图 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 98.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l4.50.png" alt="16 示波器矢量图 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 99.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/16-oscilloscope-l5.85.png" alt="16 示波器矢量图 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 100.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">17</span><span class="mono muted" style="font-size:11px">PIXEL</span></div>
+  <div class="zh">8-bit 复古像素游戏</div>
+  <div class="en">8-bit Retro Pixel Game</div>
+  <div class="meta">1980s · start 101.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/17-pixel-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/17-pixel-l0.15.png" alt="17 8-bit 复古像素游戏 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 101.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/17-pixel-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/17-pixel-l1.50.png" alt="17 8-bit 复古像素游戏 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 102.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/17-pixel-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/17-pixel-l3.00.png" alt="17 8-bit 复古像素游戏 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 104.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/17-pixel-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/17-pixel-l4.50.png" alt="17 8-bit 复古像素游戏 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 105.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/17-pixel-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/17-pixel-l5.85.png" alt="17 8-bit 复古像素游戏 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 106.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">18</span><span class="mono muted" style="font-size:11px">CHAT</span></div>
+  <div class="zh">早期聊天窗口</div>
+  <div class="en">Early Chat Messenger</div>
+  <div class="meta">2000s · start 107.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/18-chat-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/18-chat-l0.15.png" alt="18 早期聊天窗口 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 107.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/18-chat-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/18-chat-l1.50.png" alt="18 早期聊天窗口 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 108.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/18-chat-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/18-chat-l3.00.png" alt="18 早期聊天窗口 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 110.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/18-chat-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/18-chat-l4.50.png" alt="18 早期聊天窗口 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 111.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/18-chat-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/18-chat-l5.85.png" alt="18 早期聊天窗口 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 112.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">19</span><span class="mono muted" style="font-size:11px">VAPORWAVE</span></div>
+  <div class="zh">蒸汽波</div>
+  <div class="en">Vaporwave</div>
+  <div class="meta">2010s · start 113.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l0.15.png" alt="19 蒸汽波 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 113.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l1.50.png" alt="19 蒸汽波 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 114.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l3.00.png" alt="19 蒸汽波 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 116.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l4.50.png" alt="19 蒸汽波 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 117.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/19-vaporwave-l5.85.png" alt="19 蒸汽波 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 118.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">20</span><span class="mono muted" style="font-size:11px">SHORTVIDEO</span></div>
+  <div class="zh">竖屏短视频</div>
+  <div class="en">Short-Form Vertical Video</div>
+  <div class="meta">2020s · start 119.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l0.15.png" alt="20 竖屏短视频 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 119.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l1.50.png" alt="20 竖屏短视频 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 120.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l3.00.png" alt="20 竖屏短视频 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 122.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l4.50.png" alt="20 竖屏短视频 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 123.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/20-shortvideo-l5.85.png" alt="20 竖屏短视频 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 124.850 s</span></figcaption>
+</figure></div>
+<div class="gridrow gridrow--scroll"><div class="rowlabel">
+  <div style="display:flex;align-items:center;gap:8px"><span class="badge">21</span><span class="mono muted" style="font-size:11px">SVG</span></div>
+  <div class="zh">现代极简 SVG 矢量与代码线框</div>
+  <div class="en">Living SVG &amp; Code Wireframe</div>
+  <div class="meta">2020s · start 125.000 s</div>
+</div>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/21-svg-l0.15.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/21-svg-l0.15.png" alt="21 现代极简 SVG 矢量与代码线框 · local 0.15 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 0.15 s</span><span class="tile__grow"></span><span>t 125.150 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/21-svg-l1.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/21-svg-l1.50.png" alt="21 现代极简 SVG 矢量与代码线框 · local 1.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 1.50 s</span><span class="tile__grow"></span><span>t 126.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/21-svg-l3.00.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/21-svg-l3.00.png" alt="21 现代极简 SVG 矢量与代码线框 · local 3.00 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 3.00 s</span><span class="tile__grow"></span><span>t 128.000 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/21-svg-l4.50.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/21-svg-l4.50.png" alt="21 现代极简 SVG 矢量与代码线框 · local 4.50 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 4.50 s</span><span class="tile__grow"></span><span>t 129.500 s</span></figcaption>
+</figure>
+<figure class="tile">
+  <a href="../../.artifacts/qa-full/scroll/frames/21-svg-l5.85.png"><img class="tile__img" src="../../.artifacts/qa-full/scroll/frames/21-svg-l5.85.png" alt="21 现代极简 SVG 矢量与代码线框 · local 5.85 s" width="640" height="360"></a>
+  <figcaption class="tile__cap"><span class="mono" style="color:#f3ead7">local 5.85 s</span><span class="tile__grow"></span><span>t 130.850 s</span></figcaption>
+</figure></div>
+    <footer class="foot"><span>QA 02 · Scroll Contact Sheet</span><span>local 0.15 / 1.50 / 3.00 / 4.50 / 5.85 s · renderAt(t)</span></footer>
+  </main>
+</body>
+</html>

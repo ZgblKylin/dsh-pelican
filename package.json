@@ -1,0 +1,21 @@
+{
+  "name": "pelican-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "《鹈鹕测试》：21 个时代的鹈鹕骑行程序化动画短片、实时播放与离线成片导出",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "validate": "node tools/validate.mjs",
+    "capture": "node tools/capture.mjs",
+    "render-audio": "node tools/render-audio.mjs",
+    "render-video": "node tools/render-video.mjs",
+    "export": "node tools/export-film.mjs",
+    "qa:sheets": "node tools/qa-sheets.mjs",
+    "qa:audio": "node tools/qa-audio.mjs",
+    "qa": "node tools/qa-sheets.mjs --all && node tools/qa-audio.mjs"
+  }
+}
