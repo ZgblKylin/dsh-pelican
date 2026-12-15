@@ -18,6 +18,9 @@
 
 基于第一组提示词，由 Gemini 4 Neon 合入第二组提示词，并对第二组中未提及的其他板块提示词进行细化。
 
+主分支为基于初始提示词，人工验收并提出bug修复意见，一共四轮的结果。
+[single-shot分支](https://github.com/ZgblKylin/dsh-pelican/tree/single-shot)为使用最终版提示词一轮直出的结果。
+
 ## 立即观看
 
 无需安装依赖、无需构建，浏览器打开即可播放（推荐 Chrome / Edge 最新版）：
