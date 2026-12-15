@@ -2,8 +2,8 @@
 
 ## 交付物
 
-- 离线成片：[out/pelican-test-1080p.mp4](<E:/Git/Pelican/out/pelican-test-1080p.mp4>)：H.264 High（1920×1080，30fps，4290 帧，约 17.8Mbps）+ AAC 48kHz 立体声 256kbps，时长 143.000s，文件 322,315,847 bytes（bit_rate≈18.0Mbps）。
-- 浏览器实录：[out/pelican-test-1080p.webm](<E:/Git/Pelican/out/pelican-test-1080p.webm>)：由页面「● 录制并导出 WebM」完整实测产生（第 3 轮复看修正后重录），67,750,842 bytes，VP9 1920×1080 + Opus 48kHz 立体声。
+- 离线成片：[out/pelican-test-1080p.mp4](<E:/Git/Pelican/out/pelican-test-1080p.mp4>)：H.264 High（1920×1080，30fps，4290 帧，约 19.7Mbps）+ AAC 48kHz 立体声 256kbps，时长 143.000s，文件 352,227,711 bytes（bit_rate≈19.7Mbps，第4轮最终）。
+- 浏览器实录：[out/pelican-test-1080p.webm](<E:/Git/Pelican/out/pelican-test-1080p.webm>)：由页面「● 录制并导出 WebM」完整实测产生（第 4 轮最终重录），59,205,336 bytes，VP9 1920×1080 + Opus 48kHz 立体声。
 - 离线音频：[audio/build/pelican_audio.wav](<E:/Git/Pelican/audio/build/pelican_audio.wav>)：48kHz 双声道 16-bit，143.0000s，27,456,044 bytes；峰值 0.83569，无削波。
 - 可交互页面：[index.html](<E:/Git/Pelican/index.html>) + src/ + audio/（打开后点击播放、拖动、静音、录制导出 WebM）。
 - 文档：[README.md](<E:/Git/Pelican/README.md>)、[docs/PLAN.md](<E:/Git/Pelican/docs/PLAN.md>)、[docs/SCENE_GUIDE.md](<E:/Git/Pelican/docs/SCENE_GUIDE.md>)、[docs/progress.md](<E:/Git/Pelican/docs/progress.md>)、[audio/README.md](<E:/Git/Pelican/audio/README.md>)、[THIRD_PARTY_NOTICES.md](<E:/Git/Pelican/THIRD_PARTY_NOTICES.md>)。
@@ -21,7 +21,21 @@
 - 第二轮各场景适配（已被第 3 轮复看继续修正，见下节）：s05_song、s16_oscilloscope、s18_chat、s20_shortvideo、s21_svg 按 pose/scrollDx 适配局部裁切；s17_pixel 等其余场景按 pose 绘制即自动居中并随卷轴滚动；s01–s15、s17、s19 的标题与背景随版块实际左移。
 - 音频不受影响（仍 120 BPM；每道世界边界经过屏幕中心时一声车铃，与视觉过框同一时刻）。
 
-## 第 3 轮复看修正（最新）
+## 第 4 轮：比例、登阶、视差与无打滑物理（最新）
+
+- **s06 清明上河图再放大**：桥改为 x∈[−150,1150]、跨度 1300、拱高 100、桥顶仍 (500,~752)、桥上下去程对称；重画三层重檐酒楼（正店高 812、中央酒楼 787、脚店 782、茶坊 544）与寺塔、彩楼、货摊、官船、垂柳；近排行人身高 162–182、远排 123–133（28 人）。鹈鹕 bbox 622.9 高：三座主楼为 1.26–1.30 倍高，屋脊/鸱吻高出鹈鹕顶 72–114px。双轮仍按前后轮底采样桥面 roadY 拟合，0–6s 最大误差 1.5002px（其中共享 bobY=1.49994px，扣 bob 后残差 0.00029px），local0/6 dy=rot=0。**s06 没有加视差**：所有建筑/桥/路/人均为 1.0× world、只受舞台 translate(dx)，seam35/41 的 splitX−dx 恒为 VIEW_LEFT/VIEW_RIGHT；内容超出画幅部分按 stage clip 裁切。
+- **s15 诺斯费拉图连续登阶 + 渐远缩放 + 单侧通电**：世界重排为入口平地 y=842（x≤520）→ 12 级平滑石阶 x520–1100（run 48.333、rise 20，总升 240）→ 顶层平台 y=602 → 哥特式出口门洞 cx=1325、宽 390、高 475；墙/4尖拱窗/楼梯/栏杆/石板全部重绘。贴地相机以 dx 为基础，屏幕锚点恒 (500,842)；groundPose 求前后轮底同时落在同一条 stairProfile 的俯仰 θ（最大 23.24°），影子只绕锚点旋转不缩放；全 24 验收点 + local6 的轮底−阶面最大误差 1.390px（=bobY）。相机 scale 从 1 平滑到 1.65（渐远拉大背景/门洞，不缩影子）：门洞高/鹈鹕高由 local3 的 0.795 变为登顶后 1.280、离场 1.300；登顶后不回落到地面，local6 标准位姿且门洞/顶台仍对齐，消除“上楼梯后又突然掉回”。通电叠加单侧：stage 把本帧真实 splitX 传入 drawElectrifyOverlay，overlay 先 clip 到 x≥splitX 再画描边/辉光/扫描线；frame_02843（t=2843/30=94.7667s）及 94.5/94.55/94.7/94.9/95.0/95.05/95.3/95.5/95.7/95.79 的 splitX 左侧强绿像素=0（仅标题字缘亚像素微绿，基线同有），左侧保持纯黑影子。seam14/15 复检通过。
+- **远景慢速视差（14 个独立远景版块）**：在舞台 translate(dx) 坐标系内，对独立远景层额外 translate(−dx·(1−f),0)，并扩宽横向出血：
+  - s01–s04 f=0.38（宽幅 FAR_W=3180 / FAR_L=−1030；实测远层 −121.6px=0.380×，中景/−320px=1.000×）；
+  - s07/.40、s08/.38、s09/.40、s10/.42、s11/.40（实测 0.406/0.375/0.406/0.422/0.406×，中景 64px=1.000×）；
+  - s13 天空 .38 / 峡湾 .45、s14 .42、s19 .40（实测 0.380/0.450、0.420、0.400×，路面/胸像 1.000×）；
+  - s12 天幕 .42（实测 .411×；远景扩展 3058×820 出血 640）、s17 天空 .40/云 .43/远山 .44/近山 .46。
+  其余 7 个版块按各自既有规则保持不新增会破坏对齐的视差：s06 严格 1.0×、s15 缩放随全局卷轴、s16/s18/s20 钉屏、s21 编辑器揭示窗、s05 绕锚点缩放。中景地标/路人/路纹理/标题/题注/主角保持 1.0×；所有 5 时刻表与 seam 无黑边/空白。暗角等屏幕固定元素也拆为独立屏幕空间层。
+- **无打滑车轮物理**：rig.js 的 wheelAngle 从 th×2.6 改为 wheelAngle = SCROLL_SPEED·(t−5)/wheelR（wheelR=94，ω=v/R=3.152088 rad/s=180.601°/s；30fps 每帧 6.020°）。数值校验 max|wheelAngle·94 − SCROLL_SPEED·(t−5)|=3.64e−12；crankAngle=th 及双腿 IK 节拍/相位不变。审计所有引用 pose.wheelAngle / pose.wheels.*.angle 的场景：s02/s04/s05/s06/s13/s19/s20/s21 只用于轮体/辐条随轮装饰，自动同步；s21 HUD 只显示角度；无别处依赖旧快转速。s12 SKY_SYNC 从 29/104（旧 30fps 混叠校准）改为 1；连续帧 NCC 实测轮 6.020°/帧、涡 6.001–6.008°/帧→0.997–0.999×（同向同频）；syncRings 仍直接用 wheelAngle。
+- **s17 像素游戏特效绑定实时 pose 坐标**：新增 Pground（贴地用，不含 offY）；跳跃阴影用 Pground(pose.anchor)，起跳/落地尘土与速度线用 anchorPx 相对偏移，大金币在 P(pose.head.billTip)+（+5,−1）处（2.5 消失），金币闪光/+200 与 1UP（P(pose.head.crown).x，y clamp）都按实时像素坐标并夹在 384×216 内；深坑使用 anchorPx+3+140(2−localS) 实时触发，2.0 前轮压坑、3.15 落地时坑已在车后。0.01s 全扫 101.15–106.85 所有特效在缓冲内；卷轴下地面/砖/普通金币改为严格 1.0× 世界滚动（preview 保留原自滚），天幕/云/远山/近山加 0.40–0.46×视差并扩宽天幕 896×216。
+
+第4轮验证：21 张 scroll 表与 22 张 seam 表全部重生成并人工复看（s01–s04/s07–s11/s13/s14/s19/s12/s15/s17 等关键 sheet）；frame_02843 专项实渲检查；node tools/test.mjs → ALL CHECKS PASSED（69 场景预览采样，含重建 WAV）；node tools/rig-check.mjs 通过（max segment error 0.000000）；WAV 因清理被重生成（27,456,044 bytes，自检通过）。第4轮最终 MP4 352,227,711 bytes（143.000s，4290 帧，30fps，≈19.7Mbps）。WebM 59,205,336 bytes（56.5MB，VP9 1080p + Opus 48k stereo），ffmpeg 解码 143.16s / 1188 帧（约8.3fps），mean −20.0dB / max −1.4dB。
+## 第 3 轮复看修正（历史）
 
 用户复看后指出 8 处运镜/位置细节问题，已逐一修正（只改对应 scene 文件；stage/rig 未变）：
 
@@ -65,11 +79,11 @@
 - Intro 过渡表 `shots/scroll_intro_trans.png`（4.6…8.6s）与 Outro 过渡表 `shots/scroll_outro_trans.png`（128.2…131.6s）逐格查看。
 - bar2 小梗时刻表 `shots/scroll_cues.png`（13.6/37.3/42.6/49.3/55.6/61.6/73.6/79.6/85.6/106.8/115.6/116.6）逐格查看。
 - 成片抽帧：从最终 MP4 提取 6.5/24.5/30.5/48.5/51.5/89.15/95.0/104.0/108.5/120.5/126.5/131.0/142.5s（shots/final/scroll_t*.png）查看，确认卷轴、居中与风格切换进入最终成片。
-- ffprobe 最终 MP4：duration 143.000000、4290 帧、30/1 fps、1920×1080 H.264、AAC 48kHz stereo，size 322,315,847 bytes、bit_rate≈18.0Mbps（第 3 轮重渲）；WebM 数据见下。
+- ffprobe 最终 MP4：duration 143.000000、4290 帧、30/1 fps、1920×1080 H.264、AAC 48kHz stereo，size 352,227,711 bytes、bit_rate≈19.7Mbps（第 4 轮重渲）；WebM 数据见下。
 
 ### WebM 实录（滚动版重录）
 
-- 滚动版 UI 完整录制实测：out/pelican-test-1080p.webm 为 67,750,842 bytes（64.6MB），VP9 1920×1080 + Opus 48kHz stereo；ffmpeg 解码时长 143.02s、约 1359 帧（实时录制约 9.5fps，取决于本机软件编码性能），mean_volume −20.0dB、max_volume −1.2dB。
+- 第 4 轮 UI 完整录制实测：out/pelican-test-1080p.webm 为 59,205,336 bytes（56.5MB），VP9 1920×1080 + Opus 48kHz stereo；ffmpeg 解码时长 143.16s、约 1188 帧（实时录制约 8.3fps，取决于本机软件编码性能），mean_volume −20.0dB、max_volume −1.4dB。
 
 ## 过程中发现并修复的问题
 
@@ -83,7 +97,7 @@
 
 ## 已知限制
 
-- WebM 为浏览器实时 MediaRecorder 捕获，帧率随本机性能浮动；离线 MP4 为严格 30fps 恒定帧率。Chrome MediaRecorder WebM 头部不写 duration，部分播放器需加载后显示时长（本次第 3 轮重录 ffmpeg 解码 143.02s、约 1359 帧（9.5fps）；离线 MP4 为 30fps）。
+- WebM 为浏览器实时 MediaRecorder 捕获，帧率随本机性能浮动；离线 MP4 为严格 30fps 恒定帧率。Chrome MediaRecorder WebM 头部不写 duration，部分播放器需加载后显示时长（本次第 4 轮重录 ffmpeg 解码 143.16s、约 1188 帧（8.3fps）；离线 MP4 为 30fps）。
 - s16/s18/s20 的屏幕画框（CRT 圆屏、置顶 GIF 气泡、竖屏手机）在滚动时跟随主角居中，其余世界层（机壳/旋钮、聊天窗口/桌面、街景/ticker）随版块滚动；这是为“鹈鹕始终居中完整且不被局部画框裁断”的取舍，仍保持主角与背景的相对运动。s21 编辑器/HUD 混合锚定，世界轴/道路/标注滚动。
 - 音频实时为 4s 前瞻调度；seek 只补发白名单长音；首次点击播放需约 3.5s 准备（预渲染蒸汽波源）。
 - 画面依赖本机系统字体排版；其他系统缺字时回退到通用 serif/sans-serif，字形宽度可能有细微差异。

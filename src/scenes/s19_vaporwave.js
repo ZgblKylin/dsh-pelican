@@ -18,6 +18,14 @@ import { CUES } from '../beat/timeline.js';
 const VX = -389, VW = 1778, VH = 1000;
 const HORIZON = 582;
 const S19_START = 113;
+/* 远景层（星空/落日光晕/横条落日/线框山/倒影）视差与横向出血。 */
+const FAR_PAD = 520;
+const FAR_L = VX - FAR_PAD;
+const FAR_R = VX + VW + FAR_PAD;
+const FAR_W = Math.round(FAR_R - FAR_L); // 2818
+const FAR_F = 0.40;   // 远景层卷轴速度系数（0.40×）
+const SKY_H = 604;    // 远景缓存高度：含山脚，地面底色（1.0×）随后覆盖 HORIZON 以下
+const REF_H = 320;    // 落日倒影缓存高度（y = HORIZON … HORIZON+REF_H）
 const CHROME = [[0, '#44f3ff'], [0.36, '#9180ff'], [0.68, '#ff5fd6'], [1, '#ffd66e']];
 const CHROME_SLIM = [[0, '#36e6ff'], [0.5, '#a05cff'], [1, '#ff57c7']];
 const C = {
@@ -62,8 +70,9 @@ function ribbon(ctx, pts, widths, fill, stroke, lineWidth = 2) {
 function drawRidge(g, o) {
   const rng = seededRandom(o.seed);
   const pts = [];
-  let x = VX - 30;
-  while (x < VX + VW + 70) {
+  const xEnd = o.x1 !== undefined ? o.x1 : VX + VW + 70;
+  let x = o.x0 !== undefined ? o.x0 : VX - 30;
+  while (x < xEnd) {
     const dx = Math.abs(x - 500) / 640;
     const dip = o.centerDip ? (o.minDip + (1 - o.minDip) * smoothstep(0.06, 0.66, dx)) : 1;
     const h = (o.hMin + rng() * (o.hMax - o.hMin)) * dip;
@@ -93,28 +102,34 @@ function drawRidge(g, o) {
   g.restore();
 }
 
-function paintBackdrop(g) {
-  g.save(); g.translate(-VX, 0);
+function paintFarSky(g) {
   // ---- 夜空渐变 ----
   const sky = g.createLinearGradient(0, 0, 0, HORIZON + 8);
   sky.addColorStop(0, '#090631'); sky.addColorStop(0.2, '#1c0e58'); sky.addColorStop(0.4, '#4a1190');
   sky.addColorStop(0.56, '#a41b98'); sky.addColorStop(0.72, '#ee3e8e'); sky.addColorStop(0.86, '#ff8858');
   sky.addColorStop(1, '#ffd274');
-  g.fillStyle = sky; g.fillRect(VX, 0, VW, HORIZON + 12);
+  g.fillStyle = sky; g.fillRect(FAR_L - 10, 0, FAR_W + 20, HORIZON + 12);
 
-  // ---- 星星 ----
+  // ---- 星星：原画幅 300 颗保持原序列，左右出血带独立种子补星 ----
   const rng = seededRandom(1989);
-  for (let i = 0; i < 300; i++) {
-    const x = VX + rng() * VW, y = 8 + rng() * 400;
-    const r = 0.5 + rng() * 1.8, a = 0.2 + rng() * 0.65;
-    g.globalAlpha = a * (1 - smoothstep(300, 460, y) * 0.75);
-    g.fillStyle = i % 11 === 0 ? '#a8f7ff' : (i % 7 === 0 ? '#ffe0b0' : '#fff0ff');
-    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
-    if (i % 19 === 0) {
-      g.globalAlpha = a * 0.7; g.strokeStyle = '#ffe9ff'; g.lineWidth = 0.9;
-      g.beginPath(); g.moveTo(x - r * 4.5, y); g.lineTo(x + r * 4.5, y); g.moveTo(x, y - r * 4.5); g.lineTo(x, y + r * 4.5); g.stroke();
+  const starField = (rr, xmin, xmax, count, seedOff) => {
+    for (let i = 0; i < count; i++) {
+      const x = xmin + rr() * (xmax - xmin), y = 8 + rr() * 400;
+      const r = 0.5 + rr() * 1.8, a = 0.2 + rr() * 0.65;
+      const idx = i + seedOff;
+      g.globalAlpha = a * (1 - smoothstep(300, 460, y) * 0.75);
+      g.fillStyle = idx % 11 === 0 ? '#a8f7ff' : (idx % 7 === 0 ? '#ffe0b0' : '#fff0ff');
+      g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+      if (idx % 19 === 0) {
+        g.globalAlpha = a * 0.7; g.strokeStyle = '#ffe9ff'; g.lineWidth = 0.9;
+        g.beginPath(); g.moveTo(x - r * 4.5, y); g.lineTo(x + r * 4.5, y); g.moveTo(x, y - r * 4.5); g.lineTo(x, y + r * 4.5); g.stroke();
+      }
     }
-  }
+  };
+  starField(rng, VX, VX + VW, 300, 0);
+  const rngFlankStars = seededRandom(19891);
+  starField(rngFlankStars, FAR_L, VX, 90, 300);
+  starField(rngFlankStars, VX + VW, FAR_R, 90, 600);
   g.globalAlpha = 1;
 
   // ---- 落日外晕 ----
@@ -143,12 +158,22 @@ function paintBackdrop(g) {
   for (let y = 45; y < 475; y += 5) sg.fillRect(0, y, 520, 1.2);
   g.drawImage(sc, 240, 170);
 
-  // ---- 线框山脉（两层） ----
-  drawRidge(g, { baseY: 588, step: 66, hMin: 16, hMax: 72, seed: 31, centerDip: true, minDip: 0.28,
-    fill: 'rgba(70,33,138,0.62)', lineA: 'rgba(148,90,255,0.7)', lineB: 'rgba(255,95,225,0.85)', lw: 1.6, triAlpha: 0.34 });
-  drawRidge(g, { baseY: 592, step: 72, hMin: 22, hMax: 104, seed: 57, centerDip: true, minDip: 0.12,
-    fill: '#1b0a46', lineA: 'rgba(62,233,255,0.75)', lineB: 'rgba(255,92,222,0.9)', lw: 2.0, triAlpha: 0.4 });
+  // ---- 线框山脉（两层）+ 左右出血延伸 ----
+  const ridgeA = { baseY: 588, step: 66, hMin: 16, hMax: 72, centerDip: true, minDip: 0.28,
+    fill: 'rgba(70,33,138,0.62)', lineA: 'rgba(148,90,255,0.7)', lineB: 'rgba(255,95,225,0.85)', lw: 1.6, triAlpha: 0.34 };
+  const ridgeB = { baseY: 592, step: 72, hMin: 22, hMax: 104, centerDip: true, minDip: 0.12,
+    fill: '#1b0a46', lineA: 'rgba(62,233,255,0.75)', lineB: 'rgba(255,92,222,0.9)', lw: 2.0, triAlpha: 0.4 };
+  // 左右两翼用独立种子（不影响原画幅内两层山的原随机序列）
+  drawRidge(g, { ...ridgeA, seed: 131, x0: FAR_L - 30, x1: VX - 30 });
+  drawRidge(g, { ...ridgeB, seed: 157, x0: FAR_L - 30, x1: VX - 30 });
+  drawRidge(g, { ...ridgeA, seed: 31 });
+  drawRidge(g, { ...ridgeB, seed: 57 });
+  drawRidge(g, { ...ridgeA, seed: 231, x0: VX + VW, x1: FAR_R + 30 });
+  drawRidge(g, { ...ridgeB, seed: 257, x0: VX + VW, x1: FAR_R + 30 });
+}
 
+/* 地面底色 + 地平线光带 + 两侧暗角：1.0× 世界层（不参与视差） */
+function paintGround(g) {
   // ---- 地面底色 ----
   const gr = g.createLinearGradient(0, HORIZON, 0, VH);
   gr.addColorStop(0, '#4a176c'); gr.addColorStop(0.18, '#321150'); gr.addColorStop(0.55, '#1a0a3b'); gr.addColorStop(1, '#070316');
@@ -158,6 +183,17 @@ function paintBackdrop(g) {
   hb.addColorStop(0, 'rgba(255,130,190,0)'); hb.addColorStop(0.42, 'rgba(255,150,190,0.36)');
   hb.addColorStop(0.52, 'rgba(255,226,190,0.45)'); hb.addColorStop(1, 'rgba(120,80,255,0)');
   g.fillStyle = hb; g.fillRect(VX, HORIZON - 46, VW, 112);
+  // 地面两侧冷色暗角
+  const gl2 = g.createLinearGradient(VX, 0, VX + 300, 0);
+  gl2.addColorStop(0, 'rgba(4,2,20,0.55)'); gl2.addColorStop(1, 'rgba(4,2,20,0)');
+  g.fillStyle = gl2; g.fillRect(VX, HORIZON, 320, VH - HORIZON);
+  const gr2 = g.createLinearGradient(VX + VW, 0, VX + VW - 300, 0);
+  gr2.addColorStop(0, 'rgba(4,2,20,0.55)'); gr2.addColorStop(1, 'rgba(4,2,20,0)');
+  g.fillStyle = gr2; g.fillRect(VX + VW - 320, HORIZON, 320, VH - HORIZON);
+}
+
+/* 落日倒影：与落日同系数（0.40×）的远景反射层，画在 1.0× 透视网格之下 */
+function paintSunReflection(g) {
   // 落日倒影
   const rf = g.createLinearGradient(0, HORIZON, 0, 880);
   rf.addColorStop(0, 'rgba(255,200,130,0.5)'); rf.addColorStop(0.35, 'rgba(255,100,190,0.26)'); rf.addColorStop(1, 'rgba(255,90,220,0)');
@@ -168,14 +204,29 @@ function paintBackdrop(g) {
     g.fillStyle = 'rgba(255,225,180,' + (0.3 * (1 - u * 0.8)).toFixed(3) + ')';
     g.fillRect(500 - w / 2 + (hash01(i, 9) - 0.5) * 30, y, w, 2.2 + u * 2.2);
   }
-  // 地面两侧冷色暗角
-  const gl2 = g.createLinearGradient(VX, 0, VX + 300, 0);
-  gl2.addColorStop(0, 'rgba(4,2,20,0.55)'); gl2.addColorStop(1, 'rgba(4,2,20,0)');
-  g.fillStyle = gl2; g.fillRect(VX, HORIZON, 320, VH - HORIZON);
-  const gr2 = g.createLinearGradient(VX + VW, 0, VX + VW - 300, 0);
-  gr2.addColorStop(0, 'rgba(4,2,20,0.55)'); gr2.addColorStop(1, 'rgba(4,2,20,0)');
-  g.fillStyle = gr2; g.fillRect(VX + VW - 320, HORIZON, 320, VH - HORIZON);
-  g.restore();
+}
+
+/* 背景三层缓存：远景星空/落日/线框山（0.40×，宽 2818 含出血）/ 地面底色（1.0×）/ 落日倒影（0.40×）。 */
+function getFarSky() {
+  return getCached('s19_far_sky_v3', FAR_W, SKY_H, (g) => {
+    g.save(); g.translate(-FAR_L, 0);
+    paintFarSky(g);
+    g.restore();
+  });
+}
+function getGround() {
+  return getCached('s19_ground_v3', VW, VH, (g) => {
+    g.save(); g.translate(-VX, 0);
+    paintGround(g);
+    g.restore();
+  });
+}
+function getSunReflection() {
+  return getCached('s19_sun_reflection_v3', VW, REF_H, (g) => {
+    g.save(); g.translate(-VX, -HORIZON);
+    paintSunReflection(g);
+    g.restore();
+  });
 }
 
 // ============================================================
@@ -1246,24 +1297,28 @@ function draw(ctx, t, env) {
   ctx.save();
   ctx.lineJoin = 'round';
 
-  // 1 远景 + 落日后底
-  const bg = getCached('s19_backdrop_v2', VW, VH, paintBackdrop);
-  ctx.drawImage(bg, VX, 0);
-  // 2 透视网格地面
+  const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+  // 1 独立远景层：星空 / 落日光晕 / 横条落日 / 线框山脉（0.40× 慢速视差）
+  ctx.save(); ctx.translate(-dx * (1 - FAR_F), 0); ctx.drawImage(getFarSky(), FAR_L, 0); ctx.restore();
+  // 2 地面底色 / 地平线光带 / 两侧暗角（1.0× 世界坐标）
+  ctx.drawImage(getGround(), VX, 0);
+  // 落日倒影与落日同系数慢移（0.40×），画在 1.0× 透视网格之下
+  ctx.save(); ctx.translate(-dx * (1 - FAR_F), 0); ctx.drawImage(getSunReflection(), VX, HORIZON); ctx.restore();
+  // 3 透视网格地面 / 悬浮棋盘格 / 棕榈 / 胸像 / 主角 / 标题：均保持 1.0× 世界坐标
   drawGrid(ctx, tLag);
-  // 3 悬浮棋盘格 / 线框体
+  // 4 悬浮棋盘格 / 线框体
   drawFloaters(ctx, tLag);
-  // 4 棕榈 + 雕像
+  // 5 棕榈 + 雕像
   drawPalms(ctx, tLag);
   drawStatue(ctx, tLag);
-  // 5 主体
+  // 6 主体
   drawVaporRig(ctx, pose, tLag);
-  // 6 故障条 + 颗粒
+  // 7 故障条 + 颗粒
   drawTapeFx(ctx, local, loopIdx, inLoop, glitch, start);
-  // 7 扫描线 + 暗角
+  // 8 扫描线 + 暗角
   const ov = buildOverlay();
   ctx.drawImage(ov, VX, 0);
-  // 8 标题 / OSD
+  // 9 标题 / OSD
   drawTitle(ctx);
   drawOSD(ctx, local, inLoop, loopIdx, tLag, start);
   ctx.restore();

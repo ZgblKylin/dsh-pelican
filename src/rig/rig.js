@@ -4,11 +4,14 @@
  * 用自己的笔法重绘轮廓、羽毛与车辆。锚点 (500, 842) 为两轮之间的地面。
  *
  * 骑行动作：曲柄每 2 拍（1 秒）转一圈，crankAngle = 2π(t−5)。
+ * 车轮严格无打滑滚动：ω = v / wheelR（v = SCROLL_SPEED = 296.296…，wheelR = 94），
+ * 轮角 t=5 时为 0，随车向右滚动取正（画面里为顺时针），与舞台卷轴速度一致。
  * 双腿为 2 段 IK：髋 hip → 鸟类反关节 knee（向后弯）→ 脚掌 foot 精准落在踏板顶部。
  * 双翼为 2 段 IK：肩 shoulder → 肘 elbow → 握把 wrist。
  */
 import { TAU, clamp, lerp, smoothstep } from '../kit/rng.js';
 import { traceSmooth } from '../kit/canvas.js';
+import { SCROLL_SPEED } from '../beat/timeline.js';
 
 let _poseShiftX = 0;
 /** 舞台滚动用：暂时把所有姿势点沿 x 平移（场景在平移后的语境中绘制，鹈鹕因此保持屏幕居中）。 */
@@ -95,7 +98,8 @@ export function computePose(t) {
   const headDx = 1.3 * Math.sin(2 * th - 0.6);
   const headRot = 0.035 * Math.sin(2 * th - 0.7);
   const phi = th - 0.6;
-  const wheelAngle = th * 2.6;
+  // 无打滑：轮缘线速度 = 舞台卷轴速度，轮角按弧长 v·(t−5) / R 累计（不是旧视觉系数 2.6×th）。
+  const wheelAngle = (SCROLL_SPEED * (t - 5)) / RIG.wheelR;
   const flutter = 1.6 * Math.sin(2 * th + 1.1);
   const S = (x, y) => pt(x + bobX, y + bobY);
   const SB = (x, y) => pt(x + bobX, y + bobY + bodyDy);

@@ -17,11 +17,20 @@ const { getCached, drawText, traceSmooth, roundRectPath } = kit;
 const LEFT = -3500 / 9;
 const WIDTH = 16000 / 9;
 const OUT = '#102949';
-// 可见同速齿轮比：成片 30fps 下轮角每帧走 31.2°，16 辐条车轮的对称周期为 22.5°，
-// 因此眼睛看到的是 31.2−22.5 = 8.7°/帧（0.725 rev/s）。主旋涡是 4 条旋臂（90° 周期，
-// 8.7° 不跨周期），按 8.7/31.2 = 29/104 驱动即可让旋涡的可见角位移同样为 8.7°/帧。
-// 车轮、sync rings（drawSyncRings）与车轮光晕不乘此系数，保持原样直接跟轮。
-const SKY_SYNC = 29 / 104;
+// 可见同速齿轮比：车轮严格无打滑 ω = v / R = 296.296…/94 ≈ 3.1521 rad/s，30fps 下轮角
+// 每帧走 6.020°，小于 16 辐条对称周期（22.5°）的一半 → 成片里看到的就是 +6.020°/帧
+// （旧版 2.6×th 的 31.2°/帧混叠已不存在）。主旋涡为 4 条旋臂（90° 周期），按同一角速度
+// 驱动（SKY_SYNC = 1）→ 可见角位移同为 +6.020°/帧，与车轮 1:1 同向同频。
+// 车轮、sync rings（drawSyncRings）与车轮光晕不乘此系数，直接跟 pose.wheelAngle。
+const SKY_SYNC = 1;
+// 独立远景（天空天幕/星云/星/月）的屏幕速度 = SKY_PARALLAX × SCROLL_SPEED。
+// 在舞台 translate(dx) 坐标系里叠加 skyShift = -dx * (1 - SKY_PARALLAX)（f=0.42 时约 ±490px）。
+const SKY_PARALLAX = 0.42;
+// 天幕画布向两侧额外出血，保证视差偏移后任意 local 的天空层仍覆盖可见舞台，绝不露黑边。
+const SKY_BLEED = 640;
+const SKY_LEFT = LEFT - SKY_BLEED;
+const SKY_RIGHT = LEFT + WIDTH + SKY_BLEED;
+const SKY_W = SKY_RIGHT - SKY_LEFT;
 
 // ============================================================ 基础笔触工具
 function qstroke(g, x, y, ang, len, w, col, bend = 0) {
@@ -67,22 +76,22 @@ function paintSkyBase(g) {
   const bg = g.createLinearGradient(0, 0, 0, 820);
   bg.addColorStop(0, '#0b2142'); bg.addColorStop(0.25, '#12305b'); bg.addColorStop(0.5, '#1b4273');
   bg.addColorStop(0.72, '#285683'); bg.addColorStop(0.9, '#356884'); bg.addColorStop(1, '#29536e');
-  g.fillStyle = bg; g.fillRect(LEFT, 0, WIDTH, 820);
+  g.fillStyle = bg; g.fillRect(SKY_LEFT, 0, SKY_W, 820);
   const r = seededRandom(188901);
   const bands = [[64, 30, 0.008, 0.4], [150, 38, 0.0066, 2.2], [262, 34, 0.0074, 4.0], [372, 32, 0.0088, 1.3], [468, 26, 0.0102, 3.4], [556, 18, 0.0118, 0.8]];
   for (let b = 0; b < bands.length; b++) {
     const [by, amp, fq, ph] = bands[b];
     for (let k = 0; k < 4; k++) {
       g.beginPath();
-      for (let x = LEFT; x <= LEFT + WIDTH + 24; x += 44) {
+      for (let x = SKY_LEFT; x <= SKY_RIGHT + 24; x += 44) {
         const yy = by + (k - 1.5) * 22 + amp * Math.sin(x * fq + ph + k * 0.3);
-        if (x === LEFT) g.moveTo(x, yy); else g.lineTo(x, yy);
+        if (x === SKY_LEFT) g.moveTo(x, yy); else g.lineTo(x, yy);
       }
       g.strokeStyle = ['rgba(16,40,74,0.62)', 'rgba(52,100,140,0.45)', 'rgba(104,155,187,0.4)', 'rgba(166,204,215,0.22)'][k];
       g.lineWidth = 8.5 - k * 1.4; g.lineCap = 'round'; g.stroke();
     }
     for (let i = 0; i < 130; i++) {
-      const x = LEFT + r() * WIDTH;
+      const x = SKY_LEFT + r() * SKY_W;
       const yy = by + amp * Math.sin(x * fq + ph) + (r() - 0.5) * 96;
       const slope = amp * fq * Math.cos(x * fq + ph);
       const ang = Math.atan2(slope, 1) + (r() - 0.5) * 0.3;
@@ -94,7 +103,7 @@ function paintSkyBase(g) {
   }
   // 远处细小星子
   for (let i = 0; i < 30; i++) {
-    const x = LEFT + r() * WIDTH, y = 24 + r() * 520;
+    const x = SKY_LEFT + r() * SKY_W, y = 24 + r() * 520;
     g.fillStyle = 'rgba(246,224,140,' + (0.45 + r() * 0.45).toFixed(3) + ')';
     g.beginPath(); g.arc(x, y, 1.6 + r() * 2.4, 0, TAU); g.fill();
   }
@@ -286,10 +295,19 @@ function paintRoad(g) {
   }
 }
 
+// 天空天幕（独立远景层，带左右出血，随慢速视差平移）
+function getSky() {
+  return getCached('s12_sky_v6', Math.round(SKY_W), 820, (g) => {
+    g.save(); g.translate(-SKY_LEFT, 0);
+    paintSkyBase(g);
+    g.restore();
+  });
+}
+// 山峦/村庄/道路（中景与路面，1.0× 绑定世界坐标，不参与视差）
 function getBackground() {
-  return getCached('s12_bg_v5', 1778, 1000, (g) => {
+  return getCached('s12_terrain_v6', 1778, 1000, (g) => {
     g.save(); g.translate(-LEFT, 0);
-    paintSkyBase(g); paintMountains(g); paintVillage(g); paintRoad(g);
+    paintMountains(g); paintVillage(g); paintRoad(g);
     g.restore();
   });
 }
@@ -457,11 +475,11 @@ const STARS = [
   { x: 124, y: 566, s: 0.38, v: 1, dir: 1, ph: 0.3 },
 ];
 
-function drawStarLayer(ctx, ang) {
+function drawStarLayer(ctx, ang, shiftX) {
   for (const st of STARS) {
     const spr = getStar(st.v);
     const size = 240 * st.s;
-    ctx.save(); ctx.translate(st.x, st.y); ctx.rotate(ang * st.dir + st.ph);
+    ctx.save(); ctx.translate(st.x + shiftX, st.y); ctx.rotate(ang * st.dir + st.ph);
     ctx.drawImage(spr, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
@@ -905,10 +923,11 @@ function drawWingNear(ctx, pose) {
   ctx.strokeStyle = OUT; ctx.lineWidth = 4.8; ctx.lineJoin = 'round'; ctx.stroke(wp);
 }
 
-function drawSyncRings(ctx, pose, cue) {
+function drawSyncRings(ctx, pose, cue, centerX) {
   if (cue <= 0.01) return;
-  // 同频共振环是 bar2 的“跟轮”高光，仍直接使用 wheelAngle，不乘天空的 SKY_SYNC。
-  const cx = 505, cy = 290, ang = pose.wheelAngle;
+  // 同频共振环是 bar2 的“跟轮”高光，直接使用 wheelAngle（不乘天空的 SKY_SYNC）；
+  // 环心与星云所在远景层一起视差平移，保持同心对位。
+  const cx = 505 + centerX, cy = 290, ang = pose.wheelAngle;
   ctx.save(); ctx.lineCap = 'round';
   for (let k = 0; k < 3; k++) {
     const R = 286 + k * 15; const n = 30 + k * 6;
@@ -932,7 +951,7 @@ function drawVignette(ctx) {
   ctx.fillStyle = vg; ctx.fillRect(LEFT, 0, WIDTH, 1000);
 }
 
-function drawRiderImpasto(ctx, pose, t, local) {
+function drawRiderImpasto(ctx, pose, t, local, skyShift) {
   const b = pose.bike;
   const cue = smoothstep(1.95, 2.2, local) * (1 - smoothstep(3.95, 4.2, local));
   drawShadowImpasto(ctx, pose);
@@ -951,7 +970,7 @@ function drawRiderImpasto(ctx, pose, t, local) {
   for (const p of [b.bb, b.seatTop, b.headTop, b.headBottom, b.stemTop]) {
     ctx.beginPath(); ctx.arc(p.x, p.y, 4.4, 0, TAU); ctx.fillStyle = '#ffe178'; ctx.fill(); ctx.strokeStyle = OUT; ctx.lineWidth = 2.2; ctx.stroke();
   }
-  drawSyncRings(ctx, pose, cue);
+  drawSyncRings(ctx, pose, cue, skyShift);
 }
 
 // ============================================================ 渲染入口
@@ -961,25 +980,29 @@ export default {
     const pose = computePose(t);
     const ang = pose.wheelAngle;
     const skyAng = ang * SKY_SYNC;
+    // 舞台 translate(dx) 之后，在场景坐标系给独立远景叠加 -dx*(1-f)：远景屏幕速度 f×v。
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    const skyShift = -dx * (1 - SKY_PARALLAX);
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // 1) 静态夜景底：天空流带、山峦、村庄教堂、蓝黄流路
+    // 1) 独立远景：天空天幕（带横向出血）+ 旋转星云 + 星与月晕，整体视差平移 skyShift
+    ctx.drawImage(getSky(), SKY_LEFT + skyShift, 0, SKY_W, 820);
+    // 与车轮“可见同速”的旋转星云 + 明黄星环（4 旋臂，SKY_SYNC 齿轮比）
+    ctx.save(); ctx.translate(505 + skyShift, 290); ctx.rotate(skyAng); ctx.drawImage(getVortex(), -300, -300, 600, 600); ctx.restore();
+    drawStarLayer(ctx, skyAng, skyShift);
+    ctx.save(); ctx.translate(1032 + skyShift, 150); ctx.rotate(-skyAng - 0.35); ctx.drawImage(getMoon(), -180, -180, 360, 360); ctx.restore();
+    // 2) 中景/路面（1.0× 绑定世界）：山峦、村庄教堂、蓝黄流路（盖住落到山脊后的星子）
     ctx.drawImage(getBackground(), LEFT, 0, WIDTH, 1000);
-    // 2) 与车轮“可见同速”的旋转星云 + 明黄星环（4 旋臂，SKY_SYNC 齿轮比）
-    ctx.save(); ctx.translate(505, 290); ctx.rotate(skyAng); ctx.drawImage(getVortex(), -300, -300, 600, 600); ctx.restore();
-    // 3) 星与月晕
-    drawStarLayer(ctx, skyAng);
-    ctx.save(); ctx.translate(1032, 150); ctx.rotate(-skyAng - 0.35); ctx.drawImage(getMoon(), -180, -180, 360, 360); ctx.restore();
-    // 4) 火焰般摇曳的柏树（右侧大柏树 + 左侧出血区两株）
+    // 3) 火焰般摇曳的柏树（右侧大柏树 + 左侧出血区两株，1.0× 跟随世界）
     const sway1 = 0.013 * Math.sin(ang + 0.4), sway2 = 0.016 * Math.sin(ang + 1.8), sway3 = 0.011 * Math.sin(ang + 2.9);
     ctx.save(); ctx.translate(1292, 928); ctx.rotate(sway1); ctx.drawImage(getCypress('big'), -160, -850, 320, 850); ctx.restore();
     ctx.save(); ctx.translate(-128, 886); ctx.rotate(sway2); ctx.drawImage(getCypress('small'), -80, -490, 160, 490); ctx.restore();
     ctx.save(); ctx.translate(-298, 894); ctx.rotate(sway3); ctx.drawImage(getCypress('med'), -110, -680, 220, 680); ctx.restore();
-    // 5) 厚涂鹈鹕与单车
-    drawRiderImpasto(ctx, pose, t, env.local);
-    // 6) 暗角
+    // 4) 厚涂鹈鹕与单车（舞台已用 poseShiftX 抵消 dx，主体固定屏幕中心）
+    drawRiderImpasto(ctx, pose, t, env.local, skyShift);
+    // 5) 暗角
     drawVignette(ctx);
-    // 7) 标题卡
+    // 6) 标题卡
     drawTitle(ctx);
     ctx.restore();
   },

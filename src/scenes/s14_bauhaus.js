@@ -9,6 +9,13 @@ const { TAU, clamp, lerp, smoothstep, easeInOutCubic, easeInCubic, seededRandom,
 const LEFT = -3500 / 9;
 const RIGHT = 12500 / 9;
 const BG_W = 1778, BG_H = 1000;
+/* 远景建筑层横向出血：可见画幅左右各多铺 520，0.42× 视差下不露边。 */
+const FAR_PAD = 520;
+const FAR_L = LEFT - FAR_PAD;
+const FAR_R = RIGHT + FAR_PAD;
+const FAR_W = Math.round(FAR_R - FAR_L); // 2818
+const FAR_H = 1000;
+const FAR_F = 0.42; // 构成主义建筑立面 / 远景几何的卷轴速度系数
 
 const C = {
   paper: '#f1ead8', paperHi: '#faf6ea', paperLo: '#e6ddc4',
@@ -52,10 +59,8 @@ function barS(ctx, a, b, w, fill, outline = 0, ext = 0) {
   quad(w / 2, fill);
 }
 
-/* ============================================================ 远景 + 纸纹 + 网格 + 标尺（缓存） */
-function drawBauhausBg(g) {
-  g.save(); g.translate(-LEFT, 0);
-
+/* ============================================================ 背景分层：纸底局部网格（1.0×）+ 建筑远景（0.42×）+ 中景/标尺/路面（1.0×） */
+function drawBauhausPaper(g) {
   // 温暖的米白胶印纸
   g.fillStyle = C.paper; g.fillRect(-400, -10, 1800, 1020);
   const pg = g.createLinearGradient(0, 0, 1400, 1000);
@@ -99,8 +104,10 @@ function drawBauhausBg(g) {
   g.setLineDash([10, 8]); g.beginPath(); g.moveTo(-389, 878); g.lineTo(1389, 122); g.stroke();
   g.beginPath(); g.moveTo(-389, 122); g.lineTo(1389, 878); g.stroke();
   g.restore();
+}
 
-  // ===== 远景：构成主义现代建筑立面 =====
+/* ---------- 远景：构成主义现代建筑立面与辅助线（仅此层随 0.42× 视差移动） ---------- */
+function drawBauhausFar(g) {
   // 天幕上的大几何构成
   circS(g, 790, 98, 60, C.yellow, 0);
   circS(g, 1088, 96, 54, C.red, 0);
@@ -132,16 +139,41 @@ function drawBauhausBg(g) {
   for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) rectS(g, 1038 + c * 78, 332 + r * 76, 52, 46, '#f4eedc', 0);
   rectS(g, 1216, 228, 54, 420, C.yellow, 5);
   rectS(g, 1284, 344, 120, 304, C.blue, 5);
+  // 横向出血延伸：左右两翼的构成主义楼群
+  rectS(g, FAR_L + 34, 196, 92, 454, C.blue, 5);
+  for (let r = 0; r < 5; r++) rectS(g, FAR_L + 54, 228 + r * 76, 52, 44, '#f4eedc', 0);
+  rectS(g, FAR_L + 154, 300, 72, 350, C.yellow, 5);
+  triS(g, [[FAR_L + 244, 430], [FAR_L + 330, 248], [FAR_L + 416, 430]], C.red, 5);
+  rectS(g, FAR_L + 270, 430, 160, 220, C.paperHi, 5);
+  circS(g, FAR_L + 370, 520, 54, C.blue, 5);
+  circS(g, FAR_L + 370, 520, 16, C.yellow, 4);
+  rectS(g, FAR_L + 72, 104, 58, 92, C.red, 5);
+  circS(g, FAR_L + 188, 180, 44, C.blue, 0);
+  triS(g, [[FAR_L + 436, 650], [FAR_L + 470, 430], [FAR_L + 504, 650]], C.blue, 5);
+  rectS(g, 1430, 276, 150, 374, C.paperHi, 5);
+  triS(g, [[1430, 276], [1505, 178], [1580, 276]], C.yellow, 5);
+  circS(g, 1505, 360, 46, C.red, 5);
+  rectS(g, 1610, 306, 120, 344, C.blue, 5);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) rectS(g, 1632 + c * 46, 336 + r * 72, 32, 42, '#f4eedc', 0);
+  rectS(g, 1752, 220, 64, 430, C.red, 5);
+  circS(g, 1784, 170, 38, C.yellow, 0);
+  rectS(g, 1836, 330, 66, 320, C.yellow, 5);
+  triS(g, [[1836, 330], [1869, 250], [1902, 330]], C.blue, 5);
   // 地面横梁
   rectS(g, -389, 650, 720, 10, C.ink, 0);
   rectS(g, 618, 650, 780, 10, C.ink, 0);
+  rectS(g, FAR_L, 650, -389 - FAR_L, 10, C.ink, 0);
+  rectS(g, 1398, 650, FAR_R - 1398, 10, C.ink, 0);
 
   // 建筑上的网格辅助线
   g.save();
-  for (let x = -300; x <= 1300; x += 100) { g.strokeStyle = 'rgba(17,17,17,0.2)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 190); g.lineTo(x, 662); g.stroke(); }
-  for (let y = 200; y <= 660; y += 50) { g.strokeStyle = 'rgba(17,17,17,0.16)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-389, y); g.lineTo(1389, y); g.stroke(); }
+  for (let x = -900; x <= 1900; x += 100) { g.strokeStyle = 'rgba(17,17,17,0.2)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 190); g.lineTo(x, 662); g.stroke(); }
+  for (let y = 200; y <= 660; y += 50) { g.strokeStyle = 'rgba(17,17,17,0.16)'; g.lineWidth = 1; g.beginPath(); g.moveTo(FAR_L, y); g.lineTo(FAR_R, y); g.stroke(); }
   g.restore();
+}
 
+/* ---------- 中景圆弧 / 排版 / 标尺 / 路面 / 标题卡：保持 1.0× 世界坐标 ---------- */
+function drawBauhausFront(g) {
   // ===== 中景：同心圆弧 =====
   const arcs = [[150, 748, 40, C.yellow, 10], [150, 748, 62, C.ink, 2.6], [150, 748, 84, C.blue, 2.6], [150, 748, 106, C.red, 2.2], [150, 748, 128, C.ink, 1.2]];
   for (const [x, y, r, col, lw] of arcs) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); }
@@ -202,10 +234,28 @@ function drawBauhausBg(g) {
   drawText(g, '包豪斯几何现代主义', 64, 104, { size: 41, family: 'hei', weight: '900', color: C.ink, letterSpacing: 1.5 });
   drawText(g, 'Bauhaus Geometric Modernism', 66, 131, { size: 19.5, family: 'hei', weight: 'bold', color: C.ink, letterSpacing: 1.0 });
   drawText(g, '1919–1920 年代 · 德国', 66, 161, { size: 15.5, family: 'hei', weight: 'bold', color: C.blue, letterSpacing: 1.4 });
-
-  g.restore();
 }
-function getBg() { return kit.getCached('scenes-e/s14/bauhaus-bg/v6', BG_W, BG_H, drawBauhausBg); }
+function getBase() {
+  return kit.getCached('scenes-e/s14/bauhaus-paper/v7', BG_W, BG_H, (g) => {
+    g.save(); g.translate(-LEFT, 0);
+    drawBauhausPaper(g);
+    g.restore();
+  });
+}
+function getFar() {
+  return kit.getCached('scenes-e/s14/bauhaus-far/v7', FAR_W, FAR_H, (g) => {
+    g.save(); g.translate(-FAR_L, 0);
+    drawBauhausFar(g);
+    g.restore();
+  });
+}
+function getFront() {
+  return kit.getCached('scenes-e/s14/bauhaus-front/v7', BG_W, BG_H, (g) => {
+    g.save(); g.translate(-LEFT, 0);
+    drawBauhausFront(g);
+    g.restore();
+  });
+}
 
 /* ============================================================ 专属骨架零件：只用 圆 / 三角 / 矩形 */
 function buildParts(pose) {
@@ -617,10 +667,14 @@ export default {
   id: 's14_bauhaus',
   render(ctx, t, env) {
     const local = env.local;
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
     const pose = computePose(t);
     ctx.save();
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(getBg(), LEFT, 0, BG_W, BG_H);
+    ctx.drawImage(getBase(), LEFT, 0, BG_W, BG_H); // 胶印纸底 + 50px 局部网格/构图圆/对角线（与主角几何对齐，1.0×）
+    // 仅远景建筑立面层做反向补偿平移（0.42×）；路面标尺、排版题字、标题卡与主体保持 1.0×。
+    ctx.save(); ctx.translate(-dx * (1 - FAR_F), 0); ctx.drawImage(getFar(), FAR_L, 0); ctx.restore();
+    ctx.drawImage(getFront(), LEFT, 0, BG_W, BG_H);
 
     drawBeatLamps(ctx, t, local);
     // 中景：绕中心缓慢公转的红色圆点

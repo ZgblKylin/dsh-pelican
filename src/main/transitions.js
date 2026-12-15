@@ -55,10 +55,11 @@ export function drawSeamFrame(ctx, seamX, t, seam) {
 
 /**
  * 15→16 特殊转场：诺斯费拉图墙上的鹈鹕影子在强拍“通电”，化为绿色示波辉光。
- * 在裁剪接缝处同时叠加绿色轮廓与辉光，确保跨过画框时影子与示波器无缝衔接。
+ * splitX 为该帧真实的分隔线屏幕坐标（由舞台按 dx/τ 计算并传入）：所有描边、辉光与扫描线
+ * 都先 clip 到 [splitX, +∞) 的示波器一侧，画框左侧的《诺斯费拉图》影子保持纯黑、绝无绿染。
  * 返回 true 表示该时刻应叠加此效果。
  */
-export function drawElectrifyOverlay(ctx, t) {
+export function drawElectrifyOverlay(ctx, t, splitX = null) {
   const T = 95.0;
   const dt = t - T;
   if (dt < -0.42 || dt > 0.72) return false;
@@ -70,6 +71,12 @@ export function drawElectrifyOverlay(ctx, t) {
   const flicker = 0.82 + 0.18 * Math.sin(t * 57.0) * Math.sin(t * 23.0);
   const green = '#39ff14';
   ctx.save();
+  // 严格单侧：clip 在真实分隔线右侧（示波器一侧）。传 null 仅为向后兼容的整屏自检用法。
+  if (Number.isFinite(splitX)) {
+    ctx.beginPath();
+    ctx.rect(splitX, -4000, 8000, 8000);
+    ctx.clip();
+  }
   ctx.globalCompositeOperation = 'lighter';
   const paths = [...pelicanSilhouettePaths(pose), ...bikeSilhouettePaths(pose)];
   // 多层辉光描边
@@ -91,7 +98,9 @@ export function drawElectrifyOverlay(ctx, t) {
   const top = pose.anchor.y - 560, bottom = pose.anchor.y + 20;
   for (let y = top; y < bottom; y += 9) {
     if (Math.sin(y * 0.31 + t * 40) > -0.2) continue;
-    ctx.beginPath(); ctx.moveTo(90, y); ctx.lineTo(970, y + Math.sin(y * 0.07 + t * 14) * 2.2); ctx.stroke();
+    const x0 = Number.isFinite(splitX) ? Math.max(90, splitX) : 90;
+    if (x0 >= 970) continue;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(970, y + Math.sin(y * 0.07 + t * 14) * 2.2); ctx.stroke();
   }
   // 接缝处的电弧火花
   ctx.restore();

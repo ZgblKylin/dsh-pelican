@@ -15,6 +15,9 @@ import {
 import { drawGuestTop, drawGuestEye, drawGuestProfile } from './s08_mughal_guests.js';
 
 const LEFT = -3500 / 9, VW = 1778, MW = 388.889;
+// 独立远景层（金箔天际 + 大理石宫殿群）：慢速视差 0.38×，横向出血 ±600
+const FAR_F = 0.38, FAR_PAD = 600;
+const FAR_LEFT = LEFT - FAR_PAD, FAR_W = VW + FAR_PAD * 2, FAR_RIGHT = FAR_LEFT + FAR_W;
 const TAU_ = Math.PI * 2;
 const INK = '#2b1a0e';
 const GOLD = '#c8962f', GOLD_L = '#f2d27a', GOLD_D = '#8e621b';
@@ -109,21 +112,36 @@ function archPath(g, cx, yb, w, h) { const hs = w / 2; g.beginPath(); g.moveTo(c
 function domePath(g, cx, baseY, hw, h) { g.beginPath(); g.moveTo(cx - hw, baseY); g.bezierCurveTo(cx - hw * 1.34, baseY - h * 0.36, cx - hw * 0.55, baseY - h * 0.7, cx, baseY - h); g.bezierCurveTo(cx + hw * 0.55, baseY - h * 0.7, cx + hw * 1.34, baseY - h * 0.36, cx + hw, baseY); g.closePath(); }
 function finial(g, x, yTop, len) { g.save(); g.strokeStyle = GOLD_D; g.lineWidth = 2.4; g.beginPath(); g.moveTo(x, yTop + 2); g.lineTo(x, yTop - len); g.stroke(); disc(g, x, yTop - len * 0.32, 3.8, GOLD, INK, 1.3); disc(g, x, yTop - len * 0.56, 2.6, GOLD_L, INK, 1); g.strokeStyle = GOLD; g.lineWidth = 2.4; g.beginPath(); g.arc(x, yTop - len * 0.82, 3.6, 0.4, Math.PI - 0.4); g.stroke(); g.restore(); }
 
-function paintSkyGold(g) {
-  g.save(); g.beginPath(); g.rect(28, 28, 944, 310); g.clip();
+/* 金箔天际：视差远景层，按 944 模数横向无缝铺展 */
+function paintSkyGoldFar(g) {
+  g.save();
   const gr = g.createLinearGradient(0, 28, 0, 338); gr.addColorStop(0, '#d4a045'); gr.addColorStop(0.42, '#ecc86f'); gr.addColorStop(0.78, '#f8e3a9'); gr.addColorStop(1, '#f8eccb');
-  g.fillStyle = gr; g.fillRect(28, 28, 944, 310);
+  g.fillStyle = gr; g.fillRect(FAR_LEFT, 28, FAR_W, 310);
   const rng = seededRandom(8101);
-  for (let i = 0; i < 230; i++) { const x = 28 + rng() * 944, y = 28 + rng() * 280; g.fillStyle = i % 3 ? withAlpha('#fff4cf', 0.12 + rng() * 0.25) : withAlpha('#a87a25', 0.1 + rng() * 0.18); g.fillRect(x, y, 2 + rng() * 5, 1.2 + rng() * 2.4); }
-  cloud(g, 770, 92, 156, 74, '#fbf2dc', '#9a7434', 0.88);
-  cloud(g, 900, 148, 104, 50, '#f8ead0', '#a17a3b', 0.82);
-  cloud(g, 585, 158, 96, 48, '#fbf2dc', '#a17a3b', 0.72);
-  cloud(g, 118, 192, 132, 60, '#f8e9ca', '#a17a3b', 0.76);
-  cloud(g, 318, 122, 84, 42, '#fbf2dc', '#a17a3b', 0.62);
-  // 远山
-  g.beginPath(); g.moveTo(28, 338); g.lineTo(28, 318); g.quadraticCurveTo(120, 286, 230, 316); g.quadraticCurveTo(330, 338, 430, 310); g.quadraticCurveTo(560, 278, 690, 316); g.quadraticCurveTo(800, 342, 900, 308); g.quadraticCurveTo(950, 296, 972, 310); g.lineTo(972, 338); g.closePath(); g.fillStyle = '#c7c5a5'; g.fill();
-  g.beginPath(); g.moveTo(28, 338); g.lineTo(28, 326); g.quadraticCurveTo(160, 304, 300, 326); g.quadraticCurveTo(500, 346, 720, 322); g.quadraticCurveTo(860, 306, 972, 324); g.lineTo(972, 338); g.closePath(); g.fillStyle = '#a9b795'; g.fill();
-  bird(g, 694, 200, 13); bird(g, 738, 182, 9); bird(g, 818, 204, 8); bird(g, 646, 172, 7); bird(g, 906, 186, 10);
+  const n = Math.round(230 * FAR_W / 944);
+  for (let i = 0; i < n; i++) { const x = FAR_LEFT + rng() * FAR_W, y = 28 + rng() * 280; g.fillStyle = i % 3 ? withAlpha('#fff4cf', 0.12 + rng() * 0.25) : withAlpha('#a87a25', 0.1 + rng() * 0.18); g.fillRect(x, y, 2 + rng() * 5, 1.2 + rng() * 2.4); }
+  // 远山：以 944 为周期的连绵山脊，横向连续无缝
+  const ridge = (base, a1, p1, a2, p2, a3, p3, fill) => {
+    g.beginPath(); g.moveTo(FAR_LEFT, 338);
+    for (let x = FAR_LEFT; x <= FAR_RIGHT + 24; x += 24) {
+      const u = ((x - 28) / 944) * TAU_;
+      g.lineTo(x, Math.min(336, base + a1 * Math.sin(u + p1) + a2 * Math.sin(u * 2 + p2) + a3 * Math.sin(u * 3 + p3)));
+    }
+    g.lineTo(FAR_RIGHT + 24, 338); g.closePath(); g.fillStyle = fill; g.fill();
+  };
+  ridge(316, 18, 0.4, 8, 1.3, 5, 2.1, '#c7c5a5');
+  ridge(326, 8, 2.1, 4, 0.4, 2.5, 1.2, '#a9b795');
+  // 祥云与飞鸟：每 944 一组的宫廷纹样连续铺排
+  for (let k = -1; k <= 2; k++) {
+    g.save(); g.translate(k * 944, 0);
+    cloud(g, 770, 92, 156, 74, '#fbf2dc', '#9a7434', 0.88);
+    cloud(g, 900, 148, 104, 50, '#f8ead0', '#a17a3b', 0.82);
+    cloud(g, 585, 158, 96, 48, '#fbf2dc', '#a17a3b', 0.72);
+    cloud(g, 118, 192, 132, 60, '#f8e9ca', '#a17a3b', 0.76);
+    cloud(g, 318, 122, 84, 42, '#fbf2dc', '#a17a3b', 0.62);
+    bird(g, 694, 200, 13); bird(g, 738, 182, 9); bird(g, 818, 204, 8); bird(g, 646, 172, 7); bird(g, 906, 186, 10);
+    g.restore();
+  }
   g.restore();
 }
 
@@ -171,6 +189,11 @@ function paintPalace(g) {
   }
   // 栏墙立柱
   for (let x = 34; x < 970; x += 32) { if ((x > 84 && x < 116) || (x > 884 && x < 918)) continue; g.fillStyle = '#f1e6d0'; g.fillRect(x - 2.5, 326, 5, 8); g.strokeStyle = INK; g.lineWidth = 1; g.strokeRect(x - 2.5, 326, 5, 8); }
+}
+
+/* 大理石穹顶宫殿群：以 944 为模数横向连续铺排（中心主殿原位） */
+function paintPalaceFar(g) {
+  for (let k = -2; k <= 2; k++) { g.save(); g.translate(k * 944, 0); paintPalace(g); g.restore(); }
 }
 
 /* ============================== 四分式花园 ============================== */
@@ -322,12 +345,16 @@ function paintTitle(g) {
   ell(g, 66, 125, 13, 7, 0, null, GOLD, 1.6); ell(g, 464, 125, 13, 7, 0, null, GOLD, 1.6);
 }
 
+function buildSkyFar(g) {
+  g.save(); g.translate(-FAR_LEFT, 0);
+  paintSkyGoldFar(g);
+  paintPalaceFar(g);
+  g.restore();
+}
 function buildBg(g) {
   g.save(); g.translate(-LEFT, 0);
   paintMargin(g, LEFT); paintMargin(g, 1000);
   g.save(); g.beginPath(); g.rect(28, 28, 944, 944); g.clip();
-  paintSkyGold(g);
-  paintPalace(g);
   paintGarden(g);
   paintWalkway(g);
   g.restore();
@@ -658,7 +685,16 @@ export default {
   id: 's08_mughal',
   render(ctx, t, env) {
     ctx.save();
-    const bg = getCached('s08_mughal:bg', VW, 1000, buildBg);
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    // 远景：金箔天际 + 远方穹顶宫殿群（0.38× 世界速度；出血 ±600）
+    const far = getCached('s08_mughal:skyfar:v2', FAR_W, 1000, buildSkyFar);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(28, 28, 944, 340); ctx.clip();
+    ctx.translate(-dx * (1 - FAR_F), 0);
+    ctx.drawImage(far, FAR_LEFT, 0, FAR_W, 1000);
+    ctx.restore();
+    // 中景：四分式花园、喷泉、翠柏、嵌花步道、花卉边饰与题签（1.0× 世界坐标）
+    const bg = getCached('s08_mughal:bg:v2', VW, 1000, buildBg);
     ctx.drawImage(bg, LEFT, 0, VW, 1000);
     const local = env.local;
     drawMotes(ctx, t);

@@ -49,7 +49,7 @@ const pose = computePose(t); // 或 computePose(beat.quantizeTime(t, 10))
 ```
 - computePose(t) 是纯函数；整个主体在逻辑坐标的 (500, 842) 地面锚点上，两轮半径 94，后轮轴 (≈354,748)，前轮轴 (≈650,748)，中轴 bb (≈486,770)。曲柄每 2 拍（1 秒）一圈；双腿 2 段 IK 的“膝/踝”向后弯（鸟类反关节），脚掌落在踏板上方 6px；双翼 IK 抓握把。蹬踏带轻微起伏。
 - pose 主要字段（坐标会随 bob 轻微变化）：
-  - pose.bike：rearHub, frontHub, bb, wheelR, rimR, tireW, wheelAngle, crankAngle/phi, crankNear, crankFar, pedalNear, pedalFar, seatTop, postTop, headTop, headBottom, stemTop, gripNear, gripFar, tubes[{a:{x,y},b:{x,y},w,kind}]（kind: chainstay/seatstay/seattube/downtube/toptube/headtube/seatpost/stem/crankNear/crankFar）, forkPts[[x,y]…], handlebarPts[[x,y]…], saddlePath[[x,y]…], chain{topA,topB,bottomA,bottomB,phase}, chainringR, cogR, bell{x,y}。
+  - pose.bike：rearHub, frontHub, bb, wheelR, rimR, tireW, wheelAngle（无打滑：SCROLL_SPEED·(t−5)/wheelR，R=94）, crankAngle/phi, crankNear, crankFar, pedalNear, pedalFar, seatTop, postTop, headTop, headBottom, stemTop, gripNear, gripFar, tubes[{a:{x,y},b:{x,y},w,kind}]（kind: chainstay/seatstay/seattube/downtube/toptube/headtube/seatpost/stem/crankNear/crankFar）, forkPts[[x,y]…], handlebarPts[[x,y]…], saddlePath[[x,y]…], chain{topA,topB,bottomA,bottomB,phase}, chainringR, cogR, bell{x,y}。
   - pose.wheels：rear/front {hub:{x,y}, r, rimR, angle}；spokeSegments(pose,'rear'|'front',16) 返回辐条线段。
   - pose.body：center{x,y}, rx, ry, rot, outline[[x,y]…]（闭合平滑轮廓，bodyPath(pose) 直接得 Path2D）。
   - pose.tail：outline、base；tailPath(pose)。

@@ -186,14 +186,12 @@ export function renderAt(ctx, t) {
       else drawEraPanel(g, t, i + 1, TL.panelShiftX(i + 1, t), splitX, LOGICAL_RIGHT + 20, 0);
       seamProps = { T: 5 + 6 * (i + 1), boundary: i + 1 };
     }
-    // 15→16 通电：绿色轮廓只叠加在边界右侧的示波器一侧，左侧诺斯费拉图仍保持黑色影子，
-    // 这样分隔线两侧画风始终由各自版块决定（94.5–95.8s 不跨线染色）。
-    if (t > 94.5 && t < 95.8) {
+    if (t > 94.5 && t < 95.8 && Number.isFinite(splitX)) {
+      // 15→16 通电叠加：把本帧真实的分隔线 splitX 交给叠加层，由 drawElectrifyOverlay 自己
+      // 先 clip 到右侧（s16 一侧）再落笔，绿色轮廓/辉光/扫描线绝不越过画框染到左侧 s15。
+      // 94.5–95.0：era15 τ≥3，splitX = 500+W−vτ；95.0–95.8：era16 τ<3，splitX = 500−vτ。
       rig.setPoseShiftX(0);
-      g.save();
-      g.beginPath(); g.rect(splitX, -40, LOGICAL_RIGHT + 40 - splitX, 1080); g.clip();
-      drawElectrifyOverlay(g, t);
-      g.restore();
+      drawElectrifyOverlay(g, t, splitX);
     }
     if (seamProps) drawSeamFrame(g, splitX, t, seamProps);
   });

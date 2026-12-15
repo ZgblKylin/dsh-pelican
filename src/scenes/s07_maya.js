@@ -15,6 +15,9 @@ import {
 } from '../rig/index.js';
 
 const LEFT = -3500 / 9, VW = 1778;
+// 独立远景层（阶梯神庙/星体/羽蛇天幕）：慢速视差 0.40×，横向出血 ±600
+const FAR_F = 0.40, FAR_PAD = 600;
+const FAR_LEFT = LEFT - FAR_PAD, FAR_W = VW + FAR_PAD * 2, FAR_RIGHT = FAR_LEFT + FAR_W;
 const INK = '#211b16';
 const BLUE = '#2f7892', BLUE_D = '#215a72', BLUE_L = '#4a9bb0', SKY1 = '#3f8499', SKY2 = '#285b73';
 const RED = '#b23a29', RED_D = '#8b2b1f', RED_L = '#cf5a3a';
@@ -154,8 +157,8 @@ function paintPyramid(g, cx, baseY, halfBase, steps, stepH, main, shade, accent)
   circle(g, cx - halfBase + 6, baseY - 6, 7, OCHRE_L, INK, 2.6); circle(g, cx + halfBase - 6, baseY - 6, 7, OCHRE_L, INK, 2.6);
 }
 
-function paintSerpent(g, y0) {
-  const pts = []; for (let x = 22; x <= 980; x += 8) pts.push([x, y0 + Math.sin((x - 22) / 58) * 11]);
+function paintSerpent(g, y0, x0 = 22, x1 = 980, hx0 = 46, hx1 = 956) {
+  const pts = []; for (let x = x0; x <= x1; x += 8) pts.push([x, y0 + Math.sin((x - x0) / 58) * 11]);
   g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
   // 羽冠小羽（背后）
   for (let i = 3; i < pts.length - 3; i += 7) {
@@ -170,7 +173,7 @@ function paintSerpent(g, y0) {
   g.strokeStyle = withAlpha(INK, 0.65); g.lineWidth = 2.2;
   for (let i = 6; i < pts.length - 4; i += 5) { const p = pts[i]; g.beginPath(); g.arc(p[0], p[1] + 6, 8, 0.15, Math.PI - 0.15); g.stroke(); }
   g.restore();
-  paintSerpentHead(g, 46, pts[1][1], 1); paintSerpentHead(g, 956, pts[pts.length - 2][1], -1);
+  paintSerpentHead(g, hx0, y0 + Math.sin((hx0 - x0) / 58) * 11, 1); paintSerpentHead(g, hx1, y0 + Math.sin((hx1 - x0) / 58) * 11, -1);
 }
 function paintSerpentHead(g, x, y, dir) {
   g.save(); g.translate(x, y); g.scale(dir, 1);
@@ -190,25 +193,57 @@ function paintSerpentHead(g, x, y, dir) {
   g.restore();
 }
 
-function paintSky(g) {
-  g.save(); g.beginPath(); g.rect(24, 142, 954, 328); g.clip();
+/* 远景天幕（独立视差层）：星体、阶梯神庙、日轮与羽蛇 */
+function starShape(g, x, y, r, fill) {
+  g.fillStyle = fill; g.beginPath();
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; const rr = k % 2 === 0 ? r : r * 0.36; const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (k === 0) g.moveTo(px, py); else g.lineTo(px, py); }
+  g.closePath(); g.fill();
+}
+
+function paintSkyFar(g) {
+  g.save();
   const gr = g.createLinearGradient(0, 142, 0, 470); gr.addColorStop(0, SKY1); gr.addColorStop(1, SKY2);
-  g.fillStyle = gr; g.fillRect(24, 142, 954, 328);
-  // 云纹扇贝
+  g.fillStyle = gr; g.fillRect(FAR_LEFT, 142, FAR_W, 328);
+  // 云纹扇贝：横贯远景出血区
   g.strokeStyle = withAlpha(CREAM, 0.16); g.lineWidth = 3;
-  for (let row = 0; row < 4; row++) for (let x = 20 + (row % 2) * 34; x < 990; x += 68) {
-    const y = 170 + row * 46; g.beginPath(); g.arc(x, y, 22, 0.15, Math.PI - 0.15); g.stroke(); g.beginPath(); g.arc(x - 12, y + 4, 11, 0.2, Math.PI - 0.2); g.stroke(); g.beginPath(); g.arc(x + 12, y + 4, 11, 0.2, Math.PI - 0.2); g.stroke();
+  for (let row = 0; row < 4; row++) {
+    const first = Math.floor(FAR_LEFT / 68) * 68 + (row % 2) * 34 - 68;
+    for (let x = first; x < FAR_RIGHT + 68; x += 68) {
+      const y = 170 + row * 46;
+      g.beginPath(); g.arc(x, y, 22, 0.15, Math.PI - 0.15); g.stroke();
+      g.beginPath(); g.arc(x - 12, y + 4, 11, 0.2, Math.PI - 0.2); g.stroke();
+      g.beginPath(); g.arc(x + 12, y + 4, 11, 0.2, Math.PI - 0.2); g.stroke();
+    }
   }
-  // 星与金星符号
+  // 星与金星符号：中心窗口保持原星图，两侧出血区补星
   const rng = seededRandom(9021);
-  for (let i = 0; i < 26; i++) { const x = 40 + rng() * 920, y = 158 + rng() * 150; const r = 2.5 + rng() * 4.5; g.fillStyle = i % 3 === 0 ? OCHRE_L : withAlpha(CREAM, 0.8); g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; const rr = k % 2 === 0 ? r : r * 0.36; const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; if (k === 0) g.moveTo(px, py); else g.lineTo(px, py); } g.closePath(); g.fill(); }
+  for (let i = 0; i < 26; i++) { const x = 40 + rng() * 920, y = 158 + rng() * 150; const r = 2.5 + rng() * 4.5; starShape(g, x, y, r, i % 3 === 0 ? OCHRE_L : withAlpha(CREAM, 0.8)); }
+  const rg2 = seededRandom(9907);
+  for (let i = 0; i < 150; i++) {
+    const x = FAR_LEFT + 20 + rg2() * (FAR_W - 40), y = 158 + rg2() * 150, r = 2.5 + rg2() * 4.5; const fill = i % 3 === 0 ? OCHRE_L : withAlpha(CREAM, 0.8);
+    if (x > 20 && x < 985) continue;
+    starShape(g, x, y, r, fill);
+  }
   paintSun(g, 430, 214, 46);
-  // 神庙
+  // 两侧出血区的伴日/月轮（视差滚动时持续有天象可读）
+  paintSun(g, -118, 226, 32);
+  paintSun(g, 1150, 206, 36);
+  // 阶梯神庙群（中心两座原位；两侧续画同体系金字塔）
+  paintPyramid(g, -420, 462, 96, 5, 20, '#d9a146', '#b07a2f', RED);
+  paintPyramid(g, -128, 460, 78, 4, 20, '#c25c37', '#94401f', OCHRE);
   paintPyramid(g, 132, 460, 108, 5, 21, '#d9a146', '#b07a2f', RED);
   paintPyramid(g, 868, 462, 108, 6, 19, '#c25c37', '#94401f', OCHRE);
-  paintSerpent(g, 434);
+  paintPyramid(g, 1132, 460, 86, 5, 20, '#d9a146', '#b07a2f', RED);
+  paintPyramid(g, 1420, 462, 100, 4, 19, '#c25c37', '#94401f', OCHRE);
+  // 羽蛇：中心一段原位，两侧延展成连续饰带
+  paintSerpent(g, 434, -560, 18, -536, -4);
+  paintSerpent(g, 434, 22, 980, 46, 956);
+  paintSerpent(g, 434, 984, 1560, 1008, 1536);
   g.restore();
-  // 天际带边线
+}
+
+function paintSkyFrame(g) {
+  // 天际带边线（世界坐标固定，压在视差天幕之上）
   g.fillStyle = RED; g.fillRect(24, 140, 954, 8); g.fillStyle = INK; g.fillRect(24, 148, 954, 2.2);
   g.fillStyle = RED; g.fillRect(24, 464, 954, 8); g.fillStyle = INK; g.fillRect(24, 461, 954, 2.2);
   // 边带上小珠
@@ -501,11 +536,20 @@ function paintGrain(g) {
   g.restore();
 }
 
-function buildBackground(g) {
+// 背景拆成三层：底纸层（不动）→ 视差天幕 → 中景/路面/题签覆盖层（1.0× 世界坐标）
+function buildBgBase(g) {
   g.save(); g.translate(-LEFT, 0);
   paintPaper(g);
   paintLeftPage(g);
-  paintSky(g);
+  g.restore();
+}
+function buildSkyFar(g) {
+  g.save(); g.translate(-FAR_LEFT, 0);
+  paintSkyFar(g);
+  g.restore();
+}
+function buildBgOver(g) {
+  g.save(); g.translate(-LEFT, 0);
   paintGlyphs(g);
   paintCalendar(g, 140, 626, 88);
   paintMonkeyScribe(g, 870, 742);
@@ -873,8 +917,21 @@ export default {
   id: 's07_maya',
   render(ctx, t, env) {
     ctx.save();
-    const bg = getCached('s07_maya:bg', VW, 1000, buildBackground);
-    ctx.drawImage(bg, LEFT, 0, VW, 1000);
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    // 底纸 / 出血页边（1.0×）
+    const base = getCached('s07_maya:base:v2', VW, 1000, buildBgBase);
+    ctx.drawImage(base, LEFT, 0, VW, 1000);
+    // 远景天幕：神庙、星体、日轮与羽蛇只吃 0.40× 世界速度（反向补偿 0.60×dx）
+    const skyfar = getCached('s07_maya:skyfar:v1', FAR_W, 1000, buildSkyFar);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(24, 142, 954, 328); ctx.clip();
+    ctx.translate(-dx * (1 - FAR_F), 0);
+    ctx.drawImage(skyfar, FAR_LEFT, 0, FAR_W, 1000);
+    ctx.restore();
+    // 天幕边框、象形字柱、历法、书吏猴、地面、账本、题签、折痕与颗粒：1.0× 世界坐标
+    paintSkyFrame(ctx);
+    const over = getCached('s07_maya:over:v2', VW, 1000, buildBgOver);
+    ctx.drawImage(over, LEFT, 0, VW, 1000);
     const pose = computePose(t);
     drawTally(ctx, t, env.local, pose);
     drawMayaRig(ctx, pose, t);

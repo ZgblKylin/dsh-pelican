@@ -12,6 +12,14 @@ const { TAU, clamp, lerp, smoothstep, seededRandom, hash01, withAlpha, traceSmoo
 const LEFT = -3500 / 9;
 const RIGHT = 12500 / 9;
 const BG_W = 1778, BG_H = 1000;
+/* 远景层比可见画幅左右各多铺 FAR_PAD，用于 0.35–0.5× 视差时横向出血不露边。 */
+const FAR_PAD = 520;
+const FAR_L = LEFT - FAR_PAD;
+const FAR_R = RIGHT + FAR_PAD;
+const FAR_W = Math.round(FAR_R - FAR_L); // 2818
+const SKY_F = 0.38;    // 天空漩涡/云带：0.38× 卷轴速度
+const FJORD_F = 0.45;  // 峡湾远海/远山：0.45× 卷轴速度
+const SKY_H = 540, FJORD_Y = 420, FJORD_H = 580;
 
 /* ---------------------------------------------------------------- 小工具 */
 function strokePts(ctx, pts, color, lw, alpha = 1, closed = false, tension = 0.5) {
@@ -55,7 +63,7 @@ function drawSky(g) {
   grd.addColorStop(0.7, '#e0712a');
   grd.addColorStop(0.86, '#eda33c');
   grd.addColorStop(1, '#f6d27d');
-  g.fillStyle = grd; g.fillRect(-420, -20, 1840, 540);
+  g.fillStyle = grd; g.fillRect(FAR_L - 20, -20, FAR_R - FAR_L + 40, 540);
 
   const bands = [
     { y: 26, amp: 16, th: 56, c: '#37132a', a: 0.7, ph: 0.3, f: 0.0072 },
@@ -72,10 +80,11 @@ function drawSky(g) {
     const u = x * bd.f;
     return bd.y + bd.amp * Math.sin(u + bd.ph) + bd.amp * 0.38 * Math.sin(u * 2.4 + bd.ph * 1.9) + bd.amp * 0.18 * Math.sin(u * 5.1 + 0.4);
   };
+  const bx0 = FAR_L - 30, bx1 = FAR_R + 30, bn = Math.ceil((bx1 - bx0) / 24);
   for (const bd of bands) {
     g.beginPath();
-    for (let x = -430; x <= 1430; x += 24) { const y = bandY(bd, x); if (x === -430) g.moveTo(x, y - bd.th * 0.5); else g.lineTo(x, y - bd.th * 0.5); }
-    for (let x = 1430; x >= -430; x -= 24) { const y = bandY(bd, x); g.lineTo(x, y + bd.th * 0.5); }
+    for (let i = 0; i <= bn; i++) { const x = bx0 + (bx1 - bx0) * i / bn; const y = bandY(bd, x); if (i === 0) g.moveTo(x, y - bd.th * 0.5); else g.lineTo(x, y - bd.th * 0.5); }
+    for (let i = bn; i >= 0; i--) { const x = bx0 + (bx1 - bx0) * i / bn; const y = bandY(bd, x); g.lineTo(x, y + bd.th * 0.5); }
     g.closePath(); g.fillStyle = withAlpha(bd.c, bd.a); g.fill();
   }
 
@@ -83,22 +92,33 @@ function drawSky(g) {
   const rng = seededRandom(1313);
   const pal = ['#4a1320', '#7b1922', '#b52921', '#d94a23', '#ee7c2d', '#f4b74b', '#f8df9a', '#2d1a29'];
   g.save(); g.lineCap = 'round';
-  for (let i = 0; i < 170; i++) {
-    const yb = 8 + rng() * 454;
-    const x0 = -430 + rng() * 1820;
-    const len = 110 + rng() * 340;
-    const col = pal[Math.floor(rng() * pal.length)];
-    const lw = 1.6 + rng() * 8.5;
-    const a = 0.10 + rng() * 0.38;
-    const ph = rng() * 6.28;
-    g.beginPath();
-    for (let k = 0; k <= 14; k++) {
-      const x = x0 + (k / 14) * len;
-      const y = yb + 15 * Math.sin(x * 0.0068 + ph) + 6 * Math.sin(x * 0.018 + i) + 10 * Math.sin(x * 0.003 + yb * 0.012);
-      if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  const brushBand = (rr, xmin, xmax, count, idxOff, endX) => {
+    for (let i = 0; i < count; i++) {
+      const yb = 8 + rr() * 454;
+      const x0 = xmin + rr() * (xmax - xmin);
+      const rawLen = 110 + rr() * 340;
+      const col = pal[Math.floor(rr() * pal.length)];
+      const lw = 1.6 + rr() * 8.5;
+      const a = 0.10 + rr() * 0.38;
+      const ph = rr() * 6.28;
+      const len = endX === undefined ? rawLen : Math.max(0, Math.min(rawLen, endX - x0));
+      if (len <= 8) continue;
+      const si = i + idxOff;
+      g.beginPath();
+      for (let k = 0; k <= 14; k++) {
+        const x = x0 + (k / 14) * len;
+        const y = yb + 15 * Math.sin(x * 0.0068 + ph) + 6 * Math.sin(x * 0.018 + si) + 10 * Math.sin(x * 0.003 + yb * 0.012);
+        if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.strokeStyle = withAlpha(col, a); g.lineWidth = lw; g.stroke();
     }
-    g.strokeStyle = withAlpha(col, a); g.lineWidth = lw; g.stroke();
-  }
+  };
+  // 原可见画幅的 170 笔保持原随机序列；两侧出血带用独立种子补画长弧笔触。
+  brushBand(rng, -430, 1390, 170, 0);
+  const rngFlank = seededRandom(13131);
+  // 左侧出血笔触在 x=−410 之前收笔，避免越界盖到原可见画幅。
+  brushBand(rngFlank, FAR_L, -410, 46, 1.3, -410);
+  brushBand(rngFlank, 1400, FAR_R, 46, 2.1);
   // 右上方的天空漩涡
   for (let k = 0; k < 10; k++) {
     g.beginPath();
@@ -120,7 +140,17 @@ function drawFjord(g) {
   grd.addColorStop(0.16, '#1b2e3b');
   grd.addColorStop(0.5, '#142635');
   grd.addColorStop(1, '#0b1724');
-  g.fillStyle = grd; g.fillRect(-420, 446, 1840, 600);
+  g.fillStyle = grd; g.fillRect(FAR_L - 20, 446, FAR_R - FAR_L + 40, 600);
+
+  // 出血延伸：左右远岸（与主远山在 x=−430 / 1430 处衔接）
+  const hillL = [];
+  for (let x = FAR_L - 20; x < -430; x += 42) hillL.push([x, 461 + 13 * Math.sin(x * 0.008 - 0.9) + 5 * Math.sin(x * 0.023 + 1.1)]);
+  hillL.push([-430, 468]);
+  fillPts(g, [...hillL, [-430, 546], [FAR_L - 20, 546]], '#1a2c37', true, 0.32);
+  const hillR = [[1430, 476]];
+  for (let x = 1472; x < FAR_R; x += 42) hillR.push([x, 476 + 10 * Math.sin(x * 0.008 + 2.2) + 5 * Math.sin(x * 0.021 - 0.3)]);
+  hillR.push([FAR_R + 20, 474]);
+  fillPts(g, [...hillR, [FAR_R + 20, 546], [1430, 546]], '#1a2c37', true, 0.32);
 
   // 远山 / 岛屿
   const hillFar = [[-430, 468], [-300, 456], [-140, 462], [20, 446], [150, 452], [270, 438], [400, 446], [520, 432], [640, 442], [760, 428], [900, 440], [1030, 454], [1180, 468], [1430, 476], [1430, 545], [-430, 545]];
@@ -130,27 +160,37 @@ function drawFjord(g) {
   // 地平线冷光 + 橙色反光
   strokePts(g, [[-420, 474], [-100, 468], [230, 460], [520, 450], [820, 452], [1100, 468], [1420, 480]], 'rgba(240,170,92,0.55)', 5, 0.8);
   strokePts(g, [[-420, 480], [-100, 474], [230, 466], [520, 456], [820, 458], [1100, 474], [1420, 486]], 'rgba(240,220,160,0.35)', 2.2, 0.7);
+  strokePts(g, [[FAR_L - 10, 470], [-650, 473], [-420, 474]], 'rgba(240,170,92,0.55)', 5, 0.8);
+  strokePts(g, [[1420, 480], [1650, 482], [FAR_R + 10, 477]], 'rgba(240,170,92,0.55)', 5, 0.8);
+  strokePts(g, [[FAR_L - 10, 476], [-650, 479], [-420, 480]], 'rgba(240,220,160,0.35)', 2.2, 0.7);
+  strokePts(g, [[1420, 486], [1650, 488], [FAR_R + 10, 483]], 'rgba(240,220,160,0.35)', 2.2, 0.7);
 
   // 水面扭曲的流线
   const rng = seededRandom(1777);
   const colors = ['#08141e', '#16303d', '#2a4f5d', '#4c7379', '#9a5a31', '#df9848', '#f1c36a'];
   g.save(); g.lineCap = 'round';
-  for (let i = 0; i < 130; i++) {
-    const yb = 478 + Math.pow(rng(), 1.25) * 310;
-    const x0 = -430 + rng() * 1830;
-    const len = 70 + rng() * 240;
-    const col = colors[Math.floor(rng() * colors.length)];
-    const lw = 1.4 + rng() * 6.4;
-    const a = 0.15 + rng() * 0.42;
-    const ph = rng() * 6.28, slope = (rng() - 0.5) * 0.08;
-    g.beginPath();
-    for (let k = 0; k <= 10; k++) {
-      const x = x0 + (k / 10) * len;
-      const y = yb + (x - x0) * slope + (6 + i % 5 * 2.4) * Math.sin(x * 0.017 + ph) + 4 * Math.sin(x * 0.043 + i);
-      if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+  const waterStrokes = (rr, xmin, xmax, count, idxOff, endX) => {
+    for (let i = 0; i < count; i++) {
+      const yb = 478 + Math.pow(rr(), 1.25) * 310;
+      const x0 = xmin + rr() * (xmax - xmin);
+      const rawLen = 70 + rr() * 240;
+      const col = colors[Math.floor(rr() * colors.length)];
+      const lw = 1.4 + rr() * 6.4;
+      const a = 0.15 + rr() * 0.42;
+      const ph = rr() * 6.28, slope = (rr() - 0.5) * 0.08;
+      const len = endX === undefined ? rawLen : Math.max(0, Math.min(rawLen, endX - x0));
+      if (len <= 6) continue;
+      const si = i + idxOff;
+      g.beginPath();
+      for (let k = 0; k <= 10; k++) {
+        const x = x0 + (k / 10) * len;
+        const y = yb + (x - x0) * slope + (6 + i % 5 * 2.4) * Math.sin(x * 0.017 + ph) + 4 * Math.sin(x * 0.043 + si);
+        if (k === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.strokeStyle = withAlpha(col, a); g.lineWidth = lw; g.stroke();
     }
-    g.strokeStyle = withAlpha(col, a); g.lineWidth = lw; g.stroke();
-  }
+  };
+  waterStrokes(rng, -430, 1400, 130, 0);
   // 水面上桔黄倒影的竖长弧
   for (let i = 0; i < 26; i++) {
     const x = 300 + rng() * 260, y0 = 466 + rng() * 46, len = 40 + rng() * 150;
@@ -162,6 +202,10 @@ function drawFjord(g) {
     }
     g.strokeStyle = withAlpha(i % 3 ? '#e6a04a' : '#f4cf7c', 0.22 + rng() * 0.3); g.lineWidth = 2.5 + rng() * 5; g.stroke();
   }
+  // 两侧出血水域用独立种子补画流线，避免影响画幅内纹理的原随机序列。
+  const rngFlankW = seededRandom(17777);
+  waterStrokes(rngFlankW, FAR_L, -430, 36, 1.7, -410);
+  waterStrokes(rngFlankW, 1400, FAR_R, 36, 2.4);
   g.restore();
 }
 
@@ -296,11 +340,24 @@ function drawBridge(g) {
   railBand(railBotY, 14, 5, 1.6, 2.1, 0);
 }
 
-function getBg() {
-  return kit.getCached('scenes-e/s13/munch-bg/v5', BG_W, BG_H, (g) => {
-    g.save(); g.translate(-LEFT, 0);
+/* 背景拆成三层缓存：天空（0.38×）/ 峡湾远海（0.45×）/ 木桥与近景压暗（1.0×）。 */
+function getSky() {
+  return kit.getCached('scenes-e/s13/munch-sky/v6', FAR_W, SKY_H, (g) => {
+    g.save(); g.translate(-FAR_L, 0);
     drawSky(g);
+    g.restore();
+  });
+}
+function getFjord() {
+  return kit.getCached('scenes-e/s13/munch-fjord/v6', FAR_W, FJORD_H, (g) => {
+    g.save(); g.translate(-FAR_L, -FJORD_Y);
     drawFjord(g);
+    g.restore();
+  });
+}
+function getBridge() {
+  return kit.getCached('scenes-e/s13/munch-bridge/v6', BG_W, BG_H, (g) => {
+    g.save(); g.translate(-LEFT, 0);
     drawBridge(g);
     // 左下角重色横扫，压住画面
     for (let i = 0; i < 8; i++) {
@@ -870,10 +927,14 @@ export default {
   id: 's13_munch',
   render(ctx, t, env) {
     const local = env.local;
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
     const pose = computePose(t);
     ctx.save();
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(getBg(), LEFT, 0, BG_W, BG_H);
+    // 独立远景层：只对天空 / 峡湾层施加 -dx*(1-f) 补偿，桥面、路人、标题与主角保持 1.0× 世界坐标。
+    ctx.save(); ctx.translate(-dx * (1 - SKY_F), 0); ctx.drawImage(getSky(), FAR_L, 0); ctx.restore();
+    ctx.save(); ctx.translate(-dx * (1 - FJORD_F), 0); ctx.drawImage(getFjord(), FAR_L, FJORD_Y); ctx.restore();
+    ctx.drawImage(getBridge(), LEFT, 0);
     drawWalkers(ctx, t, local);
     drawSpeedLines(ctx, t, local);
     paintRiderM(ctx, pose, t, local);

@@ -13,6 +13,9 @@ import {
 
 const { seededRandom, traceSmooth, withAlpha, TAU, clamp, lerp, smoothstep, window01, drawText } = kit;
 const LEFT = -3500 / 9, RIGHT = 12500 / 9, VIEW_W = RIGHT - LEFT, OX = -LEFT;
+// 远景宽幅出血（覆盖卷轴边界进出场时的极端偏移）。
+const FAR_L = -1030, FAR_R = 2150, FAR_W = FAR_R - FAR_L;
+const PARALLAX = 0.38; // 远景屏幕速度 ≈ 0.38 × SCROLL_SPEED
 
 // 拓片色盘：墨黑、宣纸白、淡墨、朱砂印泥
 const H = {
@@ -71,7 +74,9 @@ function chipped(g, pts, fill, seed, wearN, tension, amp) {
 }
 
 // ---------------------------------------------------------------- cached rubbing base
-const BG_KEY = 's03_han_rubbing_v8';
+const FAR_KEY = 's03_han_far_v9';       // 远景：墨拓纸底 + 石花凿痕 + 阴刻飞鸟流云
+const MID_KEY = 's03_han_mid_v9';       // 中景：路纹 / 车马队列 / 回纹边饰 / 藏印折痕
+const VIG_KEY = 's03_han_vignette_v9';  // 屏幕空间暗角
 
 function hanCloud(g, cx, cy, s, seed, alpha) {
   g.save(); g.translate(cx, cy); g.scale(s, s); g.globalAlpha *= alpha;
@@ -379,33 +384,34 @@ function drawHanProcession(g, t) {
   drawHanFootman(g, 1344, 842, 0.73, 1, t + 0.3, 660, 1);
 }
 
-function buildHanBase(g) {
-  g.save(); g.translate(OX, 0);
+// 远景宽幅层：墨拓纸底、石花凿痕与阴刻飞鸟流云（慢速视差）；两侧出血区延续云气与飞鸟。
+function buildHanFar(g) {
+  g.save(); g.translate(-FAR_L, 0);
   // 1) dark xuan paper with the shared ink kit
-  ink.xuanPaper(g, LEFT, 0, VIEW_W, 1000, { tone: '#1d1b16', shade: '#11100d', fiber: '#9b917b', seed: 33, grain: 0.75, mottle: 0.7, vignette: 0.1 });
+  ink.xuanPaper(g, FAR_L, 0, FAR_W, 1000, { tone: '#1d1b16', shade: '#11100d', fiber: '#9b917b', seed: 33, grain: 0.75, mottle: 0.7, vignette: 0 });
   // uneven ink rubs
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 29; i++) {
     const rg = seededRandom(300 + i);
-    ink.inkBlob(g, LEFT + rg() * VIEW_W, rg() * 1000, 120 + rg() * 190, 40 + rg() * 70, { color: i % 3 === 0 ? '#454137' : '#050504', alpha: 0.11 + rg() * 0.1, seed: 400 + i, layers: 2, soft: 0.6, rot: (rg() - 0.5) * 0.5 });
+    ink.inkBlob(g, FAR_L + rg() * FAR_W, rg() * 1000, 120 + rg() * 190, 40 + rg() * 70, { color: i % 3 === 0 ? '#454137' : '#050504', alpha: 0.11 + rg() * 0.1, seed: 400 + i, layers: 2, soft: 0.6, rot: (rg() - 0.5) * 0.5 });
   }
   // 2) stone-flower speckles, flaws, chisel-mark flecks
   const rng = seededRandom(777);
-  for (let i = 0; i < 2400; i++) {
-    const x = LEFT + rng() * VIEW_W, y = rng() * 1000, r = 0.35 + rng() * rng() * 2.4;
+  for (let i = 0; i < 4290; i++) {
+    const x = FAR_L + rng() * FAR_W, y = rng() * 1000, r = 0.35 + rng() * rng() * 2.4;
     g.fillStyle = 'rgba(236,228,207,' + (0.12 + rng() * 0.52) + ')';
     g.beginPath(); g.ellipse(x, y, r, r * (0.5 + rng() * 0.7), rng() * 3, 0, TAU); g.fill();
   }
-  for (let i = 0; i < 70; i++) { // little clusters of 石花
-    const cx = LEFT + rng() * VIEW_W, cy = rng() * 1000;
+  for (let i = 0; i < 125; i++) { // little clusters of 石花
+    const cx = FAR_L + rng() * FAR_W, cy = rng() * 1000;
     for (let j = 0; j < 6 + rng() * 9; j++) { g.fillStyle = 'rgba(236,228,207,' + (0.2 + rng() * 0.45) + ')'; g.beginPath(); g.arc(cx + (rng() - 0.5) * 28, cy + (rng() - 0.5) * 22, 0.5 + rng() * 1.7, 0, TAU); g.fill(); }
   }
-  for (let i = 0; i < 560; i++) {
-    const x = LEFT + rng() * VIEW_W, y = rng() * 1000, len = 3 + rng() * 12, ang = (rng() - 0.5) * 1.8;
+  for (let i = 0; i < 1000; i++) {
+    const x = FAR_L + rng() * FAR_W, y = rng() * 1000, len = 3 + rng() * 12, ang = (rng() - 0.5) * 1.8;
     g.strokeStyle = 'rgba(236,228,207,' + (0.07 + rng() * 0.2) + ')'; g.lineWidth = 0.8 + rng() * 1.4;
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len); g.stroke();
   }
-  for (let i = 0; i < 420; i++) { const x = LEFT + rng() * VIEW_W, y = rng() * 1000; g.fillStyle = 'rgba(0,0,0,' + (0.2 + rng() * 0.3) + ')'; g.beginPath(); g.arc(x, y, 0.5 + rng() * 1.6, 0, TAU); g.fill(); }
-  // 3) far layer: cloud scrolls, flying birds, sun crow
+  for (let i = 0; i < 750; i++) { const x = FAR_L + rng() * FAR_W, y = rng() * 1000; g.fillStyle = 'rgba(0,0,0,' + (0.2 + rng() * 0.3) + ')'; g.beginPath(); g.arc(x, y, 0.5 + rng() * 1.6, 0, TAU); g.fill(); }
+  // 3) far layer: cloud scrolls, flying birds, sun crow（原版全部元素 + 出血区新增）
   hanCloud(g, -286, 176, 1.06, 11, 0.8);
   hanCloud(g, -110, 352, 0.82, 19, 0.72);
   hanCloud(g, 356, 268, 0.9, 27, 0.75);
@@ -420,6 +426,32 @@ function buildHanBase(g) {
   hanBird(g, -160, 232, 0.76, 1, 87, 0.68, true);
   hanBird(g, 324, 380, 0.6, 1, 89, 0.56, false);
   hanBird(g, 1192, 330, 0.66, 1, 91, 0.62, false);
+  // 左侧出血区
+  hanCloud(g, -520, 210, 1.0, 93, 0.78);
+  hanCloud(g, -660, 388, 0.8, 95, 0.7);
+  hanCloud(g, -470, 432, 0.7, 97, 0.62);
+  hanSunBird(g, -790, 300, 32, 73);
+  hanBird(g, -560, 304, 0.78, 1, 101, 0.7, true);
+  hanBird(g, -650, 196, 0.62, 1, 103, 0.6, false);
+  hanBird(g, -460, 514, 0.56, 1, 105, 0.54, false);
+  // 右侧出血区
+  hanCloud(g, 1490, 214, 0.94, 111, 0.74);
+  hanCloud(g, 1650, 380, 0.82, 113, 0.68);
+  hanCloud(g, 1830, 188, 0.9, 115, 0.7);
+  hanCloud(g, 1980, 400, 0.8, 117, 0.62);
+  hanCloud(g, 1450, 470, 0.66, 119, 0.58);
+  hanSunBird(g, 1960, 292, 34, 75);
+  hanBird(g, 1560, 150, 0.72, 1, 121, 0.68, true);
+  hanBird(g, 1700, 300, 0.64, 1, 123, 0.62, false);
+  hanBird(g, 1880, 262, 0.78, 1, 125, 0.68, true);
+  hanBird(g, 1760, 470, 0.55, 1, 127, 0.52, false);
+  hanBird(g, 2010, 160, 0.62, 1, 129, 0.58, false);
+  g.restore();
+}
+
+// 中景叠层：石质路纹、车马出行队列、上下回纹边饰、藏印与折痕（1.0× 世界坐标）。
+function buildHanMid(g) {
+  g.save(); g.translate(OX, 0);
   // 4) road: knife-cut stone layers
   hanRoad(g);
   // 5) procession of carriages and riders
@@ -441,7 +473,15 @@ function buildHanBase(g) {
   // 9) static collector seals
   ink.seal(g, 1324, 888, 44, '汉', { color: H.seal, seed: 5, cols: 1, rows: 1, family: 'kai', textColor: '#f6ecd8', rot: 0.03 });
   ink.seal(g, -356, 892, 42, '石', { color: H.seal, seed: 8, cols: 1, rows: 1, family: 'kai', textColor: '#f6ecd8', rot: -0.04 });
-  // subtle edge vignette
+  g.restore();
+}
+
+// 屏幕空间暗角：合并宣纸自带的轻暗角与拓片边缘压暗，不随远景/中景滚动。
+function buildHanVignette(g) {
+  g.save(); g.translate(OX, 0);
+  const vp = g.createRadialGradient(VIEW_W / 2, 500, 320, VIEW_W / 2, 500, 1188);
+  vp.addColorStop(0, 'rgba(80,55,25,0)'); vp.addColorStop(0.75, 'rgba(80,55,25,0.025)'); vp.addColorStop(1, 'rgba(60,38,15,0.10)');
+  g.fillStyle = vp; g.fillRect(LEFT, 0, VIEW_W, 1000);
   const vg = g.createRadialGradient(VIEW_W * 0.5, 500, 400, VIEW_W * 0.5, 500, 1060);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(0.78, 'rgba(0,0,0,0.12)'); vg.addColorStop(1, 'rgba(0,0,0,0.44)');
   g.fillStyle = vg; g.fillRect(LEFT, 0, VIEW_W, 1000);
@@ -853,8 +893,18 @@ export default {
   render(ctx, t, env) {
     ctx.save();
     const local = env && typeof env.local === 'number' ? env.local : t - 17;
-    const base = kit.getCached(BG_KEY, 1778, 1000, buildHanBase);
-    ctx.drawImage(base, LEFT, 0, VIEW_W, 1000);
+    const dx = env && Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    const far = kit.getCached(FAR_KEY, FAR_W, 1000, buildHanFar);
+    const mid = kit.getCached(MID_KEY, 1778, 1000, buildHanMid);
+    const vig = kit.getCached(VIG_KEY, 1778, 1000, buildHanVignette);
+    // 远景飞鸟流云与墨拓底纹：慢速视差。
+    ctx.save();
+    ctx.translate(-dx * (1 - PARALLAX), 0);
+    ctx.drawImage(far, FAR_L, 0, FAR_W, 1000);
+    ctx.restore();
+    // 车马队列、路面与题字保持 1.0× 世界坐标。
+    ctx.drawImage(mid, LEFT, 0, VIEW_W, 1000);
+    ctx.save(); ctx.translate(-dx, 0); ctx.drawImage(vig, LEFT, 0, VIEW_W, 1000); ctx.restore();
     const pose = computePose(t);
     drawHanActor(ctx, pose, t, 3000);
     drawHanFinish(ctx, t, local);

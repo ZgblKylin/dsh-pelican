@@ -6,7 +6,7 @@
  * 4.25 前头部回正、白眼回落、题印退场，local 0/6 保持标准姿态。
  */
 import {
-  clamp, lerp, smoothstep, TAU, seededRandom, getCached, drawText, drawVerticalText, withAlpha, fillSmooth,
+  clamp, lerp, smoothstep, TAU, seededRandom, getCached, drawText, drawVerticalText, withAlpha, fillSmooth, traceSmooth,
 } from '../kit/index.js';
 import * as ink from '../kit/ink.js';
 import {
@@ -18,6 +18,9 @@ const LEFT = -3500 / 9, VW = 1778;
 const TAU_ = Math.PI * 2;
 const INKD = '#1b1916';
 const PAPER = '#f4eedc';
+// 独立远景层（淡墨远山 + 枯荷）：慢速视差 0.40×，横向出血 ±600
+const FAR_F = 0.40, FAR_PAD = 600;
+const FAR_LEFT = LEFT - FAR_PAD, FAR_W = VW + FAR_PAD * 2, FAR_RIGHT = FAR_LEFT + FAR_W;
 
 /* ============================== 静态水墨层（缓存） ============================== */
 
@@ -93,9 +96,49 @@ function drawColophon(g) {
   ink.feibaiStroke(g, [[-320, 214], [-292, 212], [-270, 215]], { color: '#24211e', width: 6, alpha: 0.45, seed: 71, wobble: 1.8, dry: 0.66, taper: true, bristles: 7 });
 }
 
+/* 极淡远山：只在留白里横抹两重山影，不求形似，取八大山人“墨点无多”之意。 */
+function drawDistantRidges(g) {
+  const top = [[-989, 566], [-870, 538], [-750, 488], [-640, 512], [-530, 466], [-410, 508], [-290, 486], [-170, 530], [-40, 512], [80, 476], [180, 448], [270, 470], [360, 502], [470, 524], [560, 498], [650, 520], [760, 484], [860, 510], [960, 530], [1070, 504], [1180, 528], [1300, 486], [1400, 512], [1520, 536], [1640, 502], [1760, 528], [1880, 510], [1989, 540]];
+  const low = [[-989, 600], [-840, 574], [-700, 590], [-560, 566], [-420, 588], [-260, 572], [-120, 594], [40, 576], [200, 590], [380, 568], [520, 588], [680, 578], [840, 594], [1000, 572], [1160, 588], [1320, 566], [1480, 588], [1620, 578], [1780, 592], [1989, 576]];
+  g.save();
+  // 远岭：竖向渐淡的淡墨晕
+  g.beginPath(); traceSmooth(g, top, false, 0.5);
+  g.lineTo(FAR_RIGHT, 636); g.lineTo(FAR_LEFT, 636); g.closePath();
+  const gr = g.createLinearGradient(0, 444, 0, 636);
+  gr.addColorStop(0, 'rgba(62,80,78,0.105)'); gr.addColorStop(0.42, 'rgba(82,98,94,0.06)'); gr.addColorStop(1, 'rgba(92,104,96,0)');
+  g.fillStyle = gr; g.fill();
+  // 前岭：更淡更低，只露一线
+  g.beginPath(); traceSmooth(g, low, false, 0.5);
+  g.lineTo(FAR_RIGHT, 640); g.lineTo(FAR_LEFT, 640); g.closePath();
+  const gr2 = g.createLinearGradient(0, 548, 0, 640);
+  gr2.addColorStop(0, 'rgba(70,86,82,0.07)'); gr2.addColorStop(1, 'rgba(92,104,96,0)');
+  g.fillStyle = gr2; g.fill();
+  // 纸色雾带：让山影在留白里自然化开
+  ink.inkMist(g, FAR_LEFT, 500, FAR_W, 176, { color: '#f4eedc', alpha: 0.6, seed: 39, bands: 3 });
+  // 几段淡墨枯笔山脊线，点到为止
+  ink.feibaiStroke(g, top.slice(4, 12), { color: '#33423f', width: 3.4, alpha: 0.2, seed: 47, wobble: 2.0, dry: 0.78, taper: true, bristles: 6 });
+  ink.feibaiStroke(g, top.slice(14, 24), { color: '#33423f', width: 3.6, alpha: 0.2, seed: 49, wobble: 2.0, dry: 0.8, taper: true, bristles: 6 });
+  // 左出血区：一柄若隐若现的远荷，陪衬右上枯荷
+  ink.inkBlob(g, -112, 322, 78, 36, { color: '#27302c', alpha: 0.1, layers: 3, soft: 0.8, rot: 0.24, seed: 401, points: 14, wobble: 0.2 });
+  ink.inkStroke(g, [[-104, 330], [-176, 356], [-258, 348], [-350, 322], [-470, 330], [-600, 300]], { color: '#1c1a17', width: 5.2, alpha: 0.26, seed: 403, wobble: 1.8, dry: 0.55, taper: true, passes: 1 });
+  ink.feibaiStroke(g, [[-112, 322], [-46, 324]], { color: '#1c1a17', width: 4, alpha: 0.24, seed: 405, wobble: 1.4, dry: 0.6, taper: true, bristles: 5 });
+  // 右出血区：极淡残叶一角，接住原荷梗的余势
+  ink.inkBlob(g, 1556, 286, 84, 38, { color: '#27302c', alpha: 0.09, layers: 3, soft: 0.82, rot: -0.18, seed: 407, points: 14, wobble: 0.2 });
+  ink.inkStroke(g, [[1548, 288], [1640, 332], [1730, 348], [1840, 328]], { color: '#1c1a17', width: 4.6, alpha: 0.22, seed: 409, wobble: 1.6, dry: 0.62, taper: true, passes: 1 });
+  g.restore();
+}
+
+function buildFarLayer(g) {
+  g.save(); g.translate(-FAR_LEFT, 0);
+  drawDistantRidges(g);
+  // 枯荷整体右移 130：视差让它在入框早期留在右侧，不压住仍在画内的标题
+  g.translate(130, 0);
+  drawWitheredLotus(g);
+  g.restore();
+}
+
 function buildInkLayer(g) {
   g.save(); g.translate(-LEFT, 0);
-  drawWitheredLotus(g);
   drawGroundSweep(g);
   drawTitle(g);
   drawColophon(g);
@@ -289,7 +332,12 @@ export default {
   render(ctx, t, env) {
     ctx.save();
     ink.xuanPaper(ctx, LEFT, 0, VW, 1000, { tone: '#f3ecd9', shade: '#e9e0ca', fiber: '#8c7c60', seed: 19, grain: 0.5, silk: false, vignette: 0.14, mottle: 0.32 });
-    const layer = getCached('s09_bada:ink', VW, 1000, buildInkLayer);
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    // 远景层：淡墨远山 + 枯荷（独立视差 0.40×，横向出血 ±600）
+    const far = getCached('s09_bada:far:v2', FAR_W, 1000, buildFarLayer);
+    ctx.save(); ctx.translate(-dx * (1 - FAR_F), 0); ctx.drawImage(far, FAR_LEFT, 0, FAR_W, 1000); ctx.restore();
+    // 1.0× 世界坐标：飞白路面、题款、印章；rig 仍逐点取 pose（尾羽/白眼/r3 绑定原样保留）
+    const layer = getCached('s09_bada:ink:v2', VW, 1000, buildInkLayer);
     ctx.drawImage(layer, LEFT, 0, VW, 1000);
     const local = env.local;
     const e = smoothstep(1.98, 2.26, local) * (1 - smoothstep(3.82, 4.24, local));

@@ -15,6 +15,9 @@ const { getCached, drawText, traceSmooth, roundRectPath } = kit;
 
 const LEFT = -3500 / 9;
 const WIDTH = 16000 / 9;
+// 独立远景层（天空/云/富士/远山/远海）：慢速视差 0.40×，横向出血 ±600
+const FAR_F = 0.40, FAR_PAD = 600;
+const FAR_LEFT = LEFT - FAR_PAD, FAR_W = WIDTH + FAR_PAD * 2, FAR_RIGHT = FAR_LEFT + FAR_W;
 const INK = '#1d1b17';
 const SUMI = '#26231e';
 const BLUE = '#1f4667';
@@ -107,9 +110,9 @@ function pineCluster(g, x, y, r, seed, fan) {
 function drawFuji(g) {
   const px = 770, py = 296, baseY = 650, hw = 262;
   const halfAt = (y) => 14 + hw * Math.pow(clamp((y - py) / (baseY - py)), 1.22);
-  // 远山薄影
-  sFill(g, [[-389, 606], [-280, 560], [-170, 578], [-60, 600], [40, 602], [120, 628], [160, 650], [-389, 650]], '#93b3bf', 0.5);
-  sFill(g, [[960, 626], [1050, 592], [1150, 576], [1260, 600], [1389, 612], [1389, 650], [960, 650]], '#9bbac3', 0.5);
+  // 远山薄影：向两侧出血区延展成连续远岭
+  sFill(g, [[FAR_LEFT, 600], [-870, 572], [-750, 586], [-620, 558], [-500, 590], [-389, 606], [-280, 560], [-170, 578], [-60, 600], [40, 602], [120, 628], [160, 650], [FAR_LEFT, 650]], '#93b3bf', 0.5);
+  sFill(g, [[960, 626], [1050, 592], [1150, 576], [1260, 600], [1389, 612], [1490, 580], [1600, 594], [1730, 566], [1850, 592], [FAR_RIGHT, 578], [FAR_RIGHT, 650], [960, 650]], '#9bbac3', 0.5);
   // 富士山体
   g.beginPath(); g.moveTo(px - halfAt(baseY), baseY);
   for (let i = 1; i <= 26; i++) { const y = lerp(baseY, py, i / 26); g.lineTo(px - halfAt(y), y); }
@@ -173,37 +176,39 @@ function drawFuji(g) {
     const x = 470 + r2() * 610, yy = 635 + r2() * 14;
     g.beginPath(); g.arc(x, yy, 9 + r2() * 12, Math.PI, TAU); g.fillStyle = i % 3 ? '#2e5670' : '#3e6b80'; g.fill();
   }
-  g.fillStyle = '#f0e3c5'; g.fillRect(LEFT, 646, WIDTH, 64);
+  g.fillStyle = '#f0e3c5'; g.fillRect(FAR_LEFT, 646, FAR_W, 64);
 }
 
 function drawSky(g) {
   // 纸底
-  g.fillStyle = PAPER; g.fillRect(LEFT, 0, WIDTH, 1000);
+  g.fillStyle = PAPER; g.fillRect(FAR_LEFT, 0, FAR_W, 1000);
   const r = seededRandom(1830);
   // 天空渐变（ぼかし）
   const gr = g.createLinearGradient(0, 0, 0, 650);
   gr.addColorStop(0, '#123253'); gr.addColorStop(0.16, '#1b4063'); gr.addColorStop(0.36, '#356585'); gr.addColorStop(0.58, '#78a2b5'); gr.addColorStop(0.78, '#c4cfbf'); gr.addColorStop(0.94, '#efe2c5'); gr.addColorStop(1, '#f0e3c5');
-  g.fillStyle = gr; g.fillRect(LEFT, 0, WIDTH, 652);
+  g.fillStyle = gr; g.fillRect(FAR_LEFT, 0, FAR_W, 652);
   // 木版摺刷的横向色带
-  for (let i = 0; i < 64; i++) {
+  for (let i = 0; i < Math.round(64 * FAR_W / WIDTH); i++) {
     const y = r() * 580; const hh = 1.4 + r() * 12;
     g.fillStyle = y < 330 ? 'rgba(9,30,54,' + (0.025 + r() * 0.06).toFixed(3) + ')' : 'rgba(247,238,216,' + (0.02 + r() * 0.06).toFixed(3) + ')';
-    g.fillRect(LEFT, y, WIDTH, hh);
+    g.fillRect(FAR_LEFT, y, FAR_W, hh);
   }
   // 顶部渐变过渡的细点（木版擦出的砂目）
-  for (let i = 0; i < 1100; i++) {
+  for (let i = 0; i < Math.round(1100 * FAR_W / WIDTH); i++) {
     const y = r() * r() * 150; g.fillStyle = 'rgba(8,26,48,' + (0.12 + r() * 0.25).toFixed(3) + ')';
-    g.fillRect(LEFT + r() * WIDTH, y, 1.4 + r() * 1.6, 1.4 + r() * 1.2);
+    g.fillRect(FAR_LEFT + r() * FAR_W, y, 1.4 + r() * 1.6, 1.4 + r() * 1.2);
   }
-  // 晕染中的云带
-  for (const [cx0, cy0, ww, hh, a] of [[520, 150, 380, 30, 0.75], [690, 208, 320, 24, 0.7], [290, 222, 230, 20, 0.6], [900, 110, 250, 22, 0.5]]) {
+  // 晕染中的云带：中心原位 + 两侧出血区续画
+  const clouds = [[-760, 170, 360, 28, 0.62], [-500, 126, 280, 22, 0.5], [-210, 190, 240, 20, 0.55], [520, 150, 380, 30, 0.75], [690, 208, 320, 24, 0.7], [290, 222, 230, 20, 0.6], [900, 110, 250, 22, 0.5], [1180, 164, 340, 28, 0.62], [1440, 222, 300, 22, 0.55], [1690, 134, 260, 20, 0.5]];
+  for (const [cx0, cy0, ww, hh, a] of clouds) {
     g.fillStyle = 'rgba(246,232,209,' + a + ')';
     g.beginPath(); g.ellipse(cx0, cy0, ww / 2, hh / 2, -0.02, 0, TAU); g.fill();
     g.fillStyle = 'rgba(232,196,160,' + (a * 0.45) + ')';
     g.beginPath(); g.ellipse(cx0 + 20, cy0 + hh / 2 - 2, ww / 2 - 24, hh / 4, -0.02, 0, TAU); g.fill();
   }
-  // 远飞雁
-  for (const [bx0, by0, s] of [[470, 252, 1], [500, 236, 0.8], [532, 262, 0.9], [558, 242, 0.7], [608, 196, 0.8]]) {
+  // 远飞雁：中心雁阵 + 两侧远阵
+  const geese = [[470, 252, 1], [500, 236, 0.8], [532, 262, 0.9], [558, 242, 0.7], [608, 196, 0.8], [-640, 226, 0.8], [-596, 210, 0.7], [-560, 232, 0.75], [1146, 178, 0.8], [1186, 160, 0.9], [1228, 184, 0.7], [1560, 220, 0.75], [1602, 202, 0.65]];
+  for (const [bx0, by0, s] of geese) {
     g.strokeStyle = 'rgba(30,44,58,0.8)'; g.lineWidth = 1.7; g.lineCap = 'round';
     g.beginPath(); g.moveTo(bx0 - 9 * s, by0 + 2 * s); g.quadraticCurveTo(bx0 - 4 * s, by0 - 5 * s, bx0, by0); g.quadraticCurveTo(bx0 + 4 * s, by0 - 5 * s, bx0 + 9 * s, by0 + 2 * s); g.stroke();
   }
@@ -212,14 +217,14 @@ function drawSky(g) {
 function drawSea(g) {
   const sg = g.createLinearGradient(0, 612, 0, 722);
   sg.addColorStop(0, '#3a7096'); sg.addColorStop(0.4, '#285a83'); sg.addColorStop(1, '#1a4469');
-  g.fillStyle = sg; g.fillRect(LEFT, 612, WIDTH, 112);
+  g.fillStyle = sg; g.fillRect(FAR_LEFT, 612, FAR_W, 112);
   // 水平墨线（远处水面）
-  g.strokeStyle = 'rgba(15,36,58,0.6)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(LEFT, 613); g.lineTo(LEFT + WIDTH, 613); g.stroke();
-  // 小浪纹排（青海波的感觉）
+  g.strokeStyle = 'rgba(15,36,58,0.6)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(FAR_LEFT, 613); g.lineTo(FAR_RIGHT, 613); g.stroke();
+  // 小浪纹排（青海波的感觉）：横贯远景出血区
   const rr = seededRandom(6121);
   for (let row = 0; row < 4; row++) {
     const yy = 634 + row * 21;
-    for (let x = LEFT - 20 + (row % 2) * 23; x < LEFT + WIDTH + 30; x += 46) {
+    for (let x = FAR_LEFT - 20 + (row % 2) * 23; x < FAR_RIGHT + 30; x += 46) {
       const hgt = 17 + row * 2.6;
       g.beginPath(); g.moveTo(x - 24, yy); g.quadraticCurveTo(x, yy - hgt * 1.9, x + 24, yy);
       g.strokeStyle = 'rgba(238,231,209,0.8)'; g.lineWidth = 2.2; g.lineCap = 'round'; g.stroke();
@@ -235,16 +240,31 @@ function drawSea(g) {
   g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -26); g.lineTo(0, 5); g.stroke();
   g.beginPath(); g.moveTo(-20, 5); g.quadraticCurveTo(0, 13, 22, 4); g.lineTo(16, 10); g.lineTo(-14, 10); g.closePath(); g.fillStyle = '#6b5134'; g.fill(); g.stroke();
   g.restore();
-  // 大浪：右侧出血区、左侧边缘
+  // 大浪：右侧出血区、左侧边缘 + 两侧出血区续浪
   drawWave(g, 1195, 668, 1.18, 1);
   drawWave(g, 1088, 684, 0.55, 1);
   drawWave(g, -235, 676, 0.95, 1);
   drawWave(g, -90, 690, 0.5, 1);
+  drawWave(g, -700, 676, 0.78, 1);
+  drawWave(g, -520, 690, 0.46, 1);
+  drawWave(g, 1460, 674, 0.82, 1);
+  drawWave(g, 1650, 688, 0.5, 1);
+  drawWave(g, 1810, 668, 0.7, 1);
   // 浪花飞沫
   const sp = seededRandom(8912);
   for (let i = 0; i < 40; i++) {
     const x = 1010 + sp() * 360, y = 480 + sp() * 160;
     g.beginPath(); g.arc(x + (i % 3), y, 1.8 + sp() * 2.8, 0, TAU); g.fillStyle = 'rgba(249,244,231,' + (0.5 + sp() * 0.4) + ')'; g.fill();
+  }
+  const sp2 = seededRandom(8914);
+  for (let i = 0; i < 26; i++) {
+    const x = -800 + sp2() * 500, y = 486 + sp2() * 150;
+    g.beginPath(); g.arc(x, y, 1.8 + sp2() * 2.6, 0, TAU); g.fillStyle = 'rgba(249,244,231,' + (0.45 + sp2() * 0.35) + ')'; g.fill();
+  }
+  const sp3 = seededRandom(8916);
+  for (let i = 0; i < 22; i++) {
+    const x = 1450 + sp3() * 440, y = 488 + sp3() * 150;
+    g.beginPath(); g.arc(x, y, 1.8 + sp3() * 2.6, 0, TAU); g.fillStyle = 'rgba(249,244,231,' + (0.45 + sp3() * 0.35) + ')'; g.fill();
   }
 }
 
@@ -443,14 +463,21 @@ function drawPaperBaseTexture(g) {
   }
 }
 
+function buildFarBackground(g) {
+  g.save(); g.translate(-FAR_LEFT, 0);
+  drawSky(g);
+  drawFuji(g);
+  drawSea(g);
+  // 细微的印刷错位：在天空/山体上叠一层极淡的靛蓝偏移（随远景一起走）
+  g.globalAlpha = 0.075; g.fillStyle = BLUE; g.fillRect(FAR_LEFT, 0, FAR_W, 610 + 2.2); g.globalAlpha = 1;
+  g.restore();
+}
+function getFarBackground() {
+  return getCached('s11_far_v6', FAR_W, 1000, buildFarBackground);
+}
 function getBackground() {
-  return getCached('s11_bg_v5', 1778, 1000, (g, w, h) => {
+  return getCached('s11_bg_v6', 1778, 1000, (g, w, h) => {
     g.save(); g.translate(-LEFT, 0);
-    drawSky(g);
-    drawFuji(g);
-    drawSea(g);
-    // 细微的印刷错位：在天空/山体上叠一层极淡的靛蓝偏移
-    g.globalAlpha = 0.075; g.fillStyle = BLUE; g.fillRect(LEFT, 0, WIDTH, 610 + 2.2); g.globalAlpha = 1;
     drawRoad(g);
     drawPine(g);
     drawHouse(g);
@@ -966,9 +993,15 @@ export default {
   id: 's11_ukiyoe',
   render(ctx, t, env) {
     const pose = computePose(t);
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
     ctx.save();
     ctx.lineJoin = 'round';
-    // 1) 背景（和纸、天空、富士、海、松、茶屋、驿路、远处行旅与背景雨）
+    // 1) 远景：天空、云与雁阵、富士远山、远海（独立视差 0.40×，横向出血 ±600）
+    ctx.save();
+    ctx.translate(-dx * (1 - FAR_F), 0);
+    ctx.drawImage(getFarBackground(), FAR_LEFT, 0, FAR_W, 1000);
+    ctx.restore();
+    // 1b) 中景 1.0× 世界坐标：松、茶屋、路标、行旅、驿路、斜雨与和纸纹理
     ctx.drawImage(getBackground(), LEFT, 0, WIDTH, 1000);
     // 2) 主角
     drawRiderUkiyo(ctx, pose, t);

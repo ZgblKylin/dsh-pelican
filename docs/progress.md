@@ -60,3 +60,25 @@
 - 重渲 4290 帧（jpg，144.0s），make-film --crf 16 → out/pelican-test-1080p.mp4 322,315,847 bytes，143.000s，H.264 1920×1080 30fps 4290 帧 + AAC 48k stereo，bit_rate≈18.03Mbps；抽帧 shots/final3/ t31.5/38.0/60.5/72.5/92.5/96.8/111.5/112.5 并查看。
 - 重录 WebM：out/pelican-test-1080p.webm 67,750,842 bytes（VP9 1920×1080 + Opus 48k stereo），ffmpeg 解码 143.02s / 1359 帧，mean −20.0dB / max −1.2dB。
 - node tools/test.mjs ALL CHECKS PASSED (69)；rig-check通过；README/docs/summary 已同步第 3 轮修正与最新数字；最终 git add 后提醒用户手动 commit。
+## 第 7 轮（用户第 4 次输入）：比例、登阶、视差与轮速物理
+
+- 用户基于第三轮代码新增 5 项：1) s06 建筑再放大（房屋明显高于鹈鹕）+ 背景/画幅1.0×同步边界固定；2) s15 全程贴地登阶（入口平地贴轮、逐阶、顶层门廊落地无下坠）、自登阶起渐远拉大背景/门洞但影子骨架标准、94.5–95.8（含 frame_02843）绿色通电叠加必须单侧 clip 到分隔线右侧；3) 所有有独立远景的版块加远景慢速视差 0.35–0.5×（扩出血不露边，中景/路/标题1.0×）；4) 车轮角速度改为 ω=v/R 无打滑（v=SCROLL_SPEED、R=94），曲柄节拍不变，s12 按新轮速重校准 30fps 星空漩涡1:1；5) s17 跳跃阴影/金币/1UP/尘土/坑绑定 P(pose) 实时坐标，另加远景视差。
+- 本轮禁止破坏的既有资产：s05 1:3:1 运镜、s09 尾羽绑定、s10 杆件跟随、s16 整机钉屏、s18 两段固定窗、s20 竖屏钉屏、s21 揭示窗、22过框无缝、确定性。
+- 并行分工（7 子代理）：r4-s06(仅 s06)；r4-s15(s15+stage.js+transitions.js 单侧clip)；r4-physics(rig.js+s12)；r4-s17(仅 s17)；r4-parallax-a(s01-04)；r4-parallax-b(s07-11)；r4-parallax-c(s13,s14,s19)。主代理负责基线记录、最终整合验收、文档、重渲、WebM 与 staging。
+- 忽略规则：s06 背景严格 1.0×（不加视差）；s15 缩放/平移须与全局卷轴同步；s05/s16/s18/s20/s21 因既有钉屏/缩放/揭示规则不新加会破坏对齐的视差。s12、s17 远景视差分别并入 r4-physics、r4-s17 文件范围。
+### 第 7 轮完成情况（子代理结果摘要）
+
+- r4-s06：桥 x[-150,1150] 长1300/高100；酒楼 812/787/782 高（1.26–1.30×鹈鹕 bbox 622.9），屋脊/鸱吻高鹈鹕顶72–114px；行人成人162–182；全0–6s轮底误差峰值1.5002px（=bob；扣bob残差0.00029px）；local0/6 dy=rot=0；全层1.0× world（无dx/视差），seam35/41 世界层固定。
+- r4-s15：入口平地842（x≤520）→12级台阶 x520–1100, rise20 总240 →顶台602→门洞cx1325/宽390/高475；相机平移+scale 1→1.65（渐远），地面高度贯通；groundPose 让前后轮底贴台阶剖面（最大俯仰23.24°）；轮底误差≤1.39px=bob；门洞高/鹈鹕高 0.795→1.30；local6 标准(500,842)；stage 把 splitX 传 overlay，drawElectrifyOverlay 先 clip x≥splitX；frame_02843(t=94.7667) 左半无绿，11时刻验证通过。
+- r4-physics：rig.wheelAngle=(SCROLL_SPEED*(t-5))/wheelR；ω=3.152088rad/s=180.601°/s；wheelAngle*94 对 SCROLL_SPEED*(t-5) 最大误差3.64e-12；crankAngle保持 th；s12 SKY_SYNC=1，30fps NCC实测 轮6.020°/帧、涡6.001–6.008°/帧≈0.997–0.999×；s12天幕3058×820出血640，远层视差f=.42实测.411×，中景/路1.0×；无黑边；test/rig-check通过。
+- r4-s17：阴影/起跳落地尘土/大金币/吃币闪光+200/1UP/坑改为 P(pose.anchor.x / billTip.x / crown.x) 实时坐标；0.01s全扫 101.15–106.85 无缓冲越界；pit 2.0前轮压坑、3.15在车后；滚动模式地面/砖/普通金币改为严格1.0×世界滚动；天幕/云/远山/近山视差0.40–0.46×+宽天幕896×216；test/确定性通过。
+- r4-parallax-a：s01–s04 远景 f=.38，FAR_W=3180 (FAR_L=-1030)；NCC实测远层−121.6px=0.380×、中景−320px=1.000×；暗角拆独立屏幕空间；无黑边；test通过。
+- r4-parallax-b：s07–s11 f=.40/.38/.40/.42/.40；远层实测 .406/.375/.406/.422/.406×、中景1.0×；宽幅出血；保 s09 尾羽/朱印、s10 杆件等；test通过。
+- r4-parallax-c：s13/s14/s19 远景 f=.38 & .45 / .42 / .40，FAR_W=2818；实测 .380/.450 & 1.0 / .420 & 1.0 / .400 & 1.0；无黑边；test通过。
+- 主代理复检：全量 scroll 21 张 + seam 22 张重生成并查看（s01-04/07-11/13/14/19/s12/s15/s17/seam01/13/15/19等）；frame_02843 实渲并确认分隔线左侧无绿；audio/build 曾缺失（外部清理），已重跑 render-audio 完整重建 WAV（27,456,044 bytes，自检通过）；node tools/test.mjs ALL CHECKS PASSED (69，含WAV)，rig-check通过。
+### 第 7 轮最终交付与验收
+
+- 全量 render：4290 jpg，155.7s；make-film --crf 16 → out/pelican-test-1080p.mp4 352,227,711 bytes（143.000s，H.264 1920×1080 30fps 4290 帧 + AAC 48k stereo，bit_rate≈19.71Mbps）；抽帧 shots/final4/（31.5/38.0/72.8/91.5/93.5/94.7667/95.0/102.5/103.5/104.0/117.5 + frame_02843_mp4）并查看。
+- 重录 WebM（页面录制按钮）：out/pelican-test-1080p.webm 59,205,336 bytes，VP9 1920×1080+Opus 48k stereo，ffmpeg 解码143.16s/1188帧，mean −20.0dB/max −1.4dB。
+- node tools/test.mjs ALL CHECKS PASSED（69 预览采样，含重建WAV 48000Hz/2ch/16bit/143.000s）；node tools/rig-check.mjs 通过；audio自检通过。
+- docs/summary.md、docs/progress.md、README.md 已更新第4轮内容与最终数字；全部修改 git add（待用户手动commit）。

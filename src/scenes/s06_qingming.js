@@ -1,10 +1,12 @@
 /**
  * 6 · 清明上河图（约 1100，张择端 · 绢本设色 · 界画）
  * 卷轴世界（世界宽 1777.78，主角世界 x=500−dx 从 −388.9 扫到 1388.9）：
- * 汴京瓦肆、酒旗、柳岸与漕船为远景；拱形木构虹桥与市井人物为中景；工谨界画的桥板与石板街为路面。
- * 桥面以 y=842 为街面基线：x=−137 / 1029 两端与街面齐平且切线归零（local 0/6 过框窗口主角
- * 仍在标准 (500,842)/1），中段为高度 90 的缓和拱线。每帧按主角世界 x 解出前后轮同时贴住桥面的
- * 整体抬升 dy 与俯仰角；背景桥、街市、漕船、路人都按放大后的比例重排。标题与对白框钉在镜头前，
+ * 汴京瓦肆、酒旗、柳岸与漕船为远景；放大到真实建筑尺度的三重檐酒楼、虹桥与市井人物为中景；
+ * 工谨界画的桥板与石板街为路面。全部布景使用 1.0× 世界坐标，随舞台 translate(dx) 同步卷动。
+ * 桥面以 y=842 为街面基线：x=−150 / 1150 两端与街面齐平且切线归零（local 0/6 过框窗口主角
+ * 仍在标准 (500,842)/1），中段为高度 100 的缓和拱线（跨度 1300、桥板厚 40，较上一版加宽加高）。
+ * 每帧按主角世界 x 解出前后轮同时贴住桥面的整体抬升 dy 与俯仰角；沿街楼群跨越桥跨的部分以桥面
+ * 为遮挡边界（桥后楼阁），标题与对白框钉在镜头前，
  * 对白尾巴逐帧指向画面里正在回头的路人。
  */
 import * as ink from "../kit/ink.js";
@@ -33,10 +35,11 @@ const VERM = "#9d4030";
 
 /* ===== 卷轴世界路面：桥面拱线（世界 x ∈ [VIEW_L, VIEW_R]） ===== */
 const ROAD_Y = 842;                 // 平坦街面 / 过框基线
-const BR_X0 = -137;                 // 桥左端（两端留平路，画框扫过主体时 dy=rot=0）
-const BR_X1 = 1029;                 // 桥右端
-const BR_LEN = BR_X1 - BR_X0;       // 1166
-const BR_H = 90;                    // 桥顶相对街面的隆起
+const BR_X0 = -150;                 // 桥左端（两端留平路，画框扫过主体时 dy=rot=0）
+const BR_X1 = 1150;                 // 桥右端
+const BR_LEN = BR_X1 - BR_X0;       // 1300
+const BR_H = 100;                   // 桥顶相对街面的隆起
+const BR_DECK = 40;                 // 桥面板厚度（界画木构层次）
 
 function roadY(x) {
   if (x <= BR_X0 || x >= BR_X1) return ROAD_Y;
@@ -83,7 +86,7 @@ function rigContact(pose, heroX) {
 /* ============================== 界画：屋顶、店面、彩楼欢门 ============================== */
 
 function qRoof(g, cx, topY, topHalf, eaveY, eaveHalf, opt = {}) {
-  const { tile = "#6b8084", seed = 1, upturn = 14, alpha = 1 } = opt;
+  const { tile = "#6b8084", seed = 1, upturn = 14, alpha = 1, bells = false } = opt;
   const h = eaveY - topY;
   const shape = new Path2D();
   shape.moveTo(cx - topHalf, topY);
@@ -128,6 +131,16 @@ function qRoof(g, cx, topY, topHalf, eaveY, eaveHalf, opt = {}) {
   // 檐下斗栱带
   g.strokeStyle = withAlpha(INK, 0.72); g.lineWidth = 1.1;
   for (let i = 0; i <= 10; i++) { const u = (i / 10) * 2 - 1; const xx = cx + u * eaveHalf * 0.92; const yy = eaveY + h * 0.14 * (1 - u * u) + 2; g.beginPath(); g.moveTo(xx - 2.5, yy + 5); g.lineTo(xx + 2.5, yy + 5); g.moveTo(xx, yy); g.lineTo(xx, yy + 8); g.stroke(); }
+  // 檐角风铃（顶层大屋顶）
+  if (bells) {
+    for (const sgn of [-1, 1]) {
+      const bx = cx + sgn * (eaveHalf + 22), by = eaveY - upturn + 2;
+      g.strokeStyle = withAlpha(INK, 0.8); g.lineWidth = 1.7; g.beginPath(); g.moveTo(bx, by); g.lineTo(bx, by + 12); g.stroke();
+      g.fillStyle = withAlpha(GAMBOGE, 0.92); g.strokeStyle = INK; g.lineWidth = 1.4;
+      g.beginPath(); g.ellipse(bx, by + 17, 4.6, 6.0, 0, 0, TAU); g.fill(); g.stroke();
+      g.strokeStyle = withAlpha(VERM, 0.85); g.lineWidth = 1.6; g.beginPath(); g.moveTo(bx, by + 23); g.lineTo(bx, by + 34); g.stroke();
+    }
+  }
   g.restore();
 }
 
@@ -140,16 +153,20 @@ function qWallPanel(g, x0, x1, y0, y1, kind, opt = {}) {
     g.strokeStyle = withAlpha(INK, 0.52); g.lineWidth = 1.0;
     const cols = Math.max(2, Math.round((x1 - x0) / 8));
     for (let i = 1; i < cols; i++) { const xx = x0 + ((x1 - x0) * i) / cols; g.beginPath(); g.moveTo(xx, y0 + 2); g.lineTo(xx, y1 - 2); g.stroke(); }
-    for (let j = 1; j < 3; j++) { const yy = y0 + ((y1 - y0) * j) / 3; g.beginPath(); g.moveTo(x0 + 2, yy); g.lineTo(x1 - 2, yy); g.stroke(); }
+    const rows = Math.max(3, Math.round((y1 - y0) / 30));
+    for (let j = 1; j < rows; j++) { const yy = y0 + ((y1 - y0) * j) / rows; g.beginPath(); g.moveTo(x0 + 2, yy); g.lineTo(x1 - 2, yy); g.stroke(); }
   } else if (kind === "open") {
     g.fillStyle = "rgba(88,64,44,0.82)"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
     const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, "rgba(46,32,22,0.4)"); gr.addColorStop(1, "rgba(120,86,52,0.1)");
     g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-    g.strokeStyle = "rgba(240,224,192,0.5)"; g.lineWidth = 1.2;
-    g.beginPath(); g.moveTo(x0 + 3, y1 - 16); g.lineTo(x1 - 3, y1 - 16); g.stroke();
+    // 柜台与酒坛（随开间尺度放大）
+    const z = clamp((x1 - x0) / 64, 0.8, 2.0);
+    g.strokeStyle = "rgba(240,224,192,0.5)"; g.lineWidth = 1.4;
+    g.beginPath(); g.moveTo(x0 + 3, y1 - 17 * z); g.lineTo(x1 - 3, y1 - 17 * z); g.stroke();
     g.fillStyle = "rgba(210,180,130,0.65)"; g.strokeStyle = withAlpha(INK, 0.5); g.lineWidth = 0.9;
     const rng = seededRandom(seed);
-    for (let k = 0; k < 4; k++) { const jx = x0 + 5 + rng() * (x1 - x0 - 12), jy = y1 - 22; g.beginPath(); g.ellipse(jx, jy, 3.4 + rng() * 2, 4.6 + rng() * 2, 0, 0, TAU); g.fill(); g.stroke(); }
+    const nJ = Math.max(3, Math.min(6, Math.round((x1 - x0) / 34)));
+    for (let k = 0; k < nJ; k++) { const jx = x0 + 6 * z + rng() * Math.max(4, x1 - x0 - 12 * z), jy = y1 - 23 * z; g.beginPath(); g.ellipse(jx, jy, (3.4 + rng() * 2) * z, (4.6 + rng() * 2) * z, 0, 0, TAU); g.fill(); g.stroke(); }
   } else if (kind === "cloth") {
     g.fillStyle = withAlpha(cloth, 0.86);
     g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y0); g.lineTo(x1 + 3, y1 - 6);
@@ -231,41 +248,116 @@ function qHouse(g, o) {
   g.restore();
 }
 
+/** 匾额：界画朱框、楷书大字。 */
+function qPlaque(g, cx, cy, w, h, text, opt = {}) {
+  const { color = "#e8d8b2", textColor = "#35281a" } = opt;
+  g.save();
+  g.fillStyle = color; g.strokeStyle = INK; g.lineWidth = Math.max(2.0, h * 0.055); g.lineJoin = "round";
+  g.beginPath(); g.roundRect(cx - w / 2, cy - h / 2, w, h, Math.max(3, h * 0.12)); g.fill(); g.stroke();
+  g.strokeStyle = withAlpha(INK, 0.45); g.lineWidth = Math.max(1.1, h * 0.03);
+  g.beginPath(); g.roundRect(cx - w / 2 + h * 0.12, cy - h / 2 + h * 0.12, w - h * 0.24, h - h * 0.24, 3); g.stroke();
+  const size = h * 0.66;
+  drawText(g, text, cx, cy + size * 0.04, { size, family: "kai", weight: "bold", color: textColor, align: "center", baseline: "middle", letterSpacing: Math.max(2, size * 0.16) });
+  g.restore();
+}
+
+/**
+ * 三层重檐酒楼：底层敞厅 + 两道腰檐回廊 + 顶层歇山式大屋顶。
+ * o: {cx, baseY, w, h, roofH, bays, kinds, sign, sideSign, signColor, cloth, tile, seed, alpha}
+ */
+function qTavern(g, o) {
+  const {
+    cx, baseY, w, h, roofH = 112, bays = 5,
+    kinds = ["lattice", "open", "lattice", "open", "lattice"],
+    sign = "", sideSign = "", signColor = "#e8d8b2", cloth = RUST_L, tile = "#6b8084",
+    seed = 1, alpha = 1,
+  } = o;
+  g.save(); g.globalAlpha *= alpha;
+  const h1 = h * 0.40, h2 = h * 0.32;
+  const w1 = w * 0.98, w2 = w * 0.80, w3 = w * 0.64;
+  const y1 = baseY - h1, y2 = y1 - h2, y3 = baseY - h;
+  const t1 = y1 - h * 0.085, e1 = y1 + 8;         // 腰檐一
+  const t2 = y2 - h * 0.075, e2 = y2 + 8;         // 腰檐二
+  // 底层敞厅
+  qFloor(g, cx, y1, baseY, w1, bays, kinds, { seed, cloth });
+  // 腰檐一、二层
+  qRoof(g, cx, t1, w * 0.32, e1, w * 0.56, { tile, seed: seed + 1, upturn: 13 });
+  qFloor(g, cx, y2, t1 + h * 0.03, w2, Math.max(3, bays - 1), ["lattice", "door", "lattice", "lattice", "door", "lattice"], { seed: seed + 5, cloth });
+  // 腰檐二、三层
+  qRoof(g, cx, t2, w * 0.25, e2, w * 0.46, { tile, seed: seed + 2, upturn: 12 });
+  qFloor(g, cx, y3, t2 + h * 0.03, w3, Math.max(3, bays - 2), ["lattice", "lattice", "door", "lattice"], { seed: seed + 9, cloth });
+  // 顶层大屋顶（檐角悬风铃）
+  qRoof(g, cx, baseY - h - roofH, w * 0.22, baseY - h + 8, w * 0.56, { tile, seed: seed + 3, upturn: 17, bells: true });
+  // 两层回廊栏杆
+  for (const [yy, rr, n] of [[t1 + h * 0.03, w * 0.485, 24], [t2 + h * 0.03, w * 0.405, 20]]) {
+    g.strokeStyle = withAlpha(INK, 0.82); g.lineWidth = 1.7; g.lineCap = "butt";
+    for (let i = 0; i <= n; i++) { const xx = cx - rr + (2 * rr * i) / n; g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy - 12); g.stroke(); }
+    g.lineWidth = 2.3; g.beginPath(); g.moveTo(cx - rr, yy - 11); g.lineTo(cx + rr, yy - 11); g.stroke();
+  }
+  // 底层遮阳布篷（挂在腰檐之下）
+  const ay = e1 + 9, ah = h * 0.036;
+  g.fillStyle = withAlpha(cloth, 0.85);
+  g.beginPath(); g.moveTo(cx - w1 * 0.455, ay); g.lineTo(cx + w1 * 0.455, ay); g.lineTo(cx + w1 * 0.50, ay + ah); g.lineTo(cx - w1 * 0.50, ay + ah); g.closePath(); g.fill();
+  g.strokeStyle = INK; g.lineWidth = 1.9; g.stroke();
+  g.strokeStyle = withAlpha(INK, 0.4); g.lineWidth = 1.0;
+  for (let i = 1; i < 12; i++) { const xx = cx - w1 * 0.455 + (w1 * 0.91 * i) / 12; g.beginPath(); g.moveTo(xx, ay + 1); g.lineTo(xx + (i - 6) * 1.2, ay + ah - 1); g.stroke(); }
+  // 匾额
+  if (sign) {
+    const sw = Math.max(100, w * 0.36), sh = sw * 0.38;
+    qPlaque(g, cx, y3 + h * 0.105, sw, sh, sign, { color: signColor, seed: seed + 31 });
+  }
+  // 侧面竖招（挂在腰檐一侧）
+  if (sideSign) {
+    const sw = Math.max(30, w * 0.105), sh = sw * (1.0 + sideSign.length * 0.86);
+    const sx = cx + w1 * 0.37, sy = e1 + 16;
+    g.strokeStyle = INK; g.lineWidth = 2.2; g.beginPath(); g.moveTo(sx, e1); g.lineTo(sx, sy); g.stroke();
+    g.fillStyle = signColor; g.strokeStyle = INK; g.lineWidth = 2.2; g.lineJoin = "round";
+    g.beginPath(); g.roundRect(sx - sw / 2, sy, sw, sh, 3); g.fill(); g.stroke();
+    g.strokeStyle = withAlpha(INK, 0.4); g.lineWidth = 1; g.strokeRect(sx - sw / 2 + 3, sy + 3, sw - 6, sh - 6);
+    const fs = sw * 0.72;
+    for (let i = 0; i < sideSign.length; i++) {
+      drawText(g, sideSign[i], sx, sy + sw * 0.34 + i * fs * 1.08, { size: fs, family: "kai", weight: "bold", color: "#35281a", align: "center", baseline: "middle" });
+    }
+  }
+  g.restore();
+}
+
 /** 彩楼欢门：竹木扎成的节庆牌楼门架，悬彩帛小幡。 */
 function qCaiLou(g, cx, baseY, w, h, seed = 1) {
   const rng = seededRandom(seed);
   g.save();
   const pole = "#7b5a38";
   const H = baseY - h;
+  const k = clamp(h / 180, 0.8, 1.7);
   g.strokeStyle = pole; g.lineCap = "round";
   // 立柱
-  for (const dx of [-w * 0.5, -w * 0.22, w * 0.22, w * 0.5]) { g.lineWidth = 3.6; g.beginPath(); g.moveTo(cx + dx, baseY); g.lineTo(cx + dx, H + (Math.abs(dx) / (w * 0.5)) * 18); g.stroke(); }
+  for (const dx of [-w * 0.5, -w * 0.22, w * 0.22, w * 0.5]) { g.lineWidth = 3.6 * k; g.beginPath(); g.moveTo(cx + dx, baseY); g.lineTo(cx + dx, H + (Math.abs(dx) / (w * 0.5)) * 18); g.stroke(); }
   // 横梁与斜撑
-  g.lineWidth = 3.0;
+  g.lineWidth = 3.0 * k;
   g.beginPath(); g.moveTo(cx - w * 0.56, H + 22); g.lineTo(cx + w * 0.56, H + 22); g.moveTo(cx - w * 0.36, H + 2); g.lineTo(cx + w * 0.36, H + 2); g.stroke();
-  g.lineWidth = 2.2;
+  g.lineWidth = 2.2 * k;
   g.beginPath(); g.moveTo(cx - w * 0.5, baseY - h * 0.45); g.lineTo(cx - w * 0.22, H + 22); g.moveTo(cx + w * 0.5, baseY - h * 0.45); g.lineTo(cx + w * 0.22, H + 22); g.stroke();
   g.beginPath(); g.moveTo(cx - w * 0.34, H + 22); g.lineTo(cx, H - 22); g.lineTo(cx + w * 0.34, H + 22); g.stroke();
   g.beginPath(); g.moveTo(cx, H - 22); g.lineTo(cx, H + 2); g.stroke();
   // 顶部宝盖
-  g.beginPath(); g.moveTo(cx - 18, H - 16); g.lineTo(cx, H - 40); g.lineTo(cx + 18, H - 16); g.stroke();
-  g.fillStyle = withAlpha(VERM, 0.8); g.beginPath(); g.arc(cx, H - 44, 5, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(cx - 18 * k, H - 16); g.lineTo(cx, H - 40 * k); g.lineTo(cx + 18 * k, H - 16); g.stroke();
+  g.fillStyle = withAlpha(VERM, 0.8); g.beginPath(); g.arc(cx, H - 44 * k, 5 * k, 0, TAU); g.fill();
   // 彩帛小幡
   const cols = ["#b75b48", "#c9a24e", "#5e8e8f", "#d7b65b", "#7d9b76"];
   for (let i = 0; i < 9; i++) {
     const px = cx - w * 0.48 + (w * 0.96 * i) / 8 + (rng() - 0.5) * 6;
     const py = H + 22 + (i % 2) * 7;
-    const fl = 16 + rng() * 18;
+    const fl = (16 + rng() * 18) * k;
     g.fillStyle = withAlpha(cols[i % cols.length], 0.82);
-    g.beginPath(); g.moveTo(px - 5, py); g.lineTo(px + 5, py); g.lineTo(px + 2 + (rng() - 0.5) * 5, py + fl); g.lineTo(px - 3 + (rng() - 0.5) * 5, py + fl); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(px - 5 * k, py); g.lineTo(px + 5 * k, py); g.lineTo(px + (2 + (rng() - 0.5) * 5) * k, py + fl); g.lineTo(px + (-3 + (rng() - 0.5) * 5) * k, py + fl); g.closePath(); g.fill();
     g.strokeStyle = withAlpha(INK, 0.45); g.lineWidth = 1; g.stroke();
   }
   // 悬灯
   for (const dx of [-w * 0.30, w * 0.30]) {
-    const lx = cx + dx, ly = H + 34;
+    const lx = cx + dx, ly = H + 34 * k;
     g.strokeStyle = withAlpha(INK, 0.7); g.lineWidth = 1.2; g.beginPath(); g.moveTo(lx, H + 22); g.lineTo(lx, ly); g.stroke();
-    g.fillStyle = withAlpha(VERM, 0.88); g.beginPath(); g.ellipse(lx, ly + 8, 6.5, 9, 0, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.3; g.stroke();
-    g.beginPath(); g.moveTo(lx, ly + 17); g.lineTo(lx, ly + 26); g.strokeStyle = withAlpha(VERM, 0.85); g.lineWidth = 1.8; g.stroke();
+    g.fillStyle = withAlpha(VERM, 0.88); g.beginPath(); g.ellipse(lx, ly + 8 * k, 6.5 * k, 9 * k, 0, 0, TAU); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.3; g.stroke();
+    g.beginPath(); g.moveTo(lx, ly + 17 * k); g.lineTo(lx, ly + 26 * k); g.strokeStyle = withAlpha(VERM, 0.85); g.lineWidth = 1.8; g.stroke();
   }
   g.restore();
 }
@@ -273,13 +365,14 @@ function qCaiLou(g, cx, baseY, w, h, seed = 1) {
 function qWillow(g, x0, y0, h, lean, seed, opt = {}) {
   const rng = seededRandom(seed);
   const { leaf = "#4e6d4c", leafAlpha = 0.72, trunk = "#5a4130", alpha = 0.94 } = opt;
+  const wk = clamp(h / 300, 0.85, 1.65);
   const guide = [[x0, y0], [x0 + lean * 0.2 + 8, y0 - h * 0.32], [x0 + lean * 0.52 - 6, y0 - h * 0.64], [x0 + lean, y0 - h * 0.9]];
-  ink.inkStroke(g, guide, { color: trunk, width: 13, alpha, seed: seed + 1, wobble: 1.6, taper: false, step: 5, passes: 2, pressure: (u) => 0.36 + 0.64 * Math.pow(1 - u, 0.55) });
+  ink.inkStroke(g, guide, { color: trunk, width: 13 * wk, alpha, seed: seed + 1, wobble: 1.6, taper: false, step: 5, passes: 2, pressure: (u) => 0.36 + 0.64 * Math.pow(1 - u, 0.55) });
   const D = dense(guide, 10);
   for (let i = 0; i < 14; i++) {
     const si = 3 + Math.floor(rng() * (D.length - 10));
     const p = D[si];
-    g.strokeStyle = withAlpha(trunk, 0.5); g.lineWidth = 1.2 + rng(); g.lineCap = "round";
+    g.strokeStyle = withAlpha(trunk, 0.5); g.lineWidth = (1.2 + rng()) * wk; g.lineCap = "round";
     g.beginPath(); g.moveTo(p[0] + (rng() - 0.5) * 8, p[1]); g.lineTo(p[0] + (rng() - 0.5) * 9, p[1] + 8 + rng() * 12); g.stroke();
   }
   const nB = 8;
@@ -294,15 +387,15 @@ function qWillow(g, x0, y0, h, lean, seed, opt = {}) {
     const peak = { x: sx + reach * 0.82, y: sy - up };
     const end = { x: sx + reach * 1.05, y: sy - up + drop };
     const bg = [[sx, sy], [sx + reach * 0.4, sy - up * 0.85], [peak.x, peak.y], [end.x - reach * 0.03, peak.y + drop * 0.4], [end.x, end.y]];
-    ink.inkStroke(g, bg, { color: trunk, width: 2.6, alpha: alpha * 0.74, seed: seed + 20 + b, wobble: 1.4, taper: true, step: 5, passes: 1 });
+    ink.inkStroke(g, bg, { color: trunk, width: 2.6 * Math.sqrt(wk), alpha: alpha * 0.74, seed: seed + 20 + b, wobble: 1.4, taper: true, step: 5, passes: 1 });
     const Dg = dense(bg, 5);
     for (let i = Math.floor(Dg.length * 0.36); i < Dg.length; i++) {
       const p = Dg[i];
       for (let k = 0; k < 2; k++) {
         if (rng() < 0.25) continue;
-        const len = 6 + rng() * 8;
+        const len = (6 + rng() * 8) * Math.sqrt(wk);
         const ang = (rng() - 0.4) * 0.95;
-        g.strokeStyle = withAlpha(leaf, leafAlpha * (0.5 + rng() * 0.5)); g.lineWidth = 1.5 + rng() * 1.1; g.lineCap = "round";
+        g.strokeStyle = withAlpha(leaf, leafAlpha * (0.5 + rng() * 0.5)); g.lineWidth = (1.5 + rng() * 1.1) * Math.sqrt(wk); g.lineCap = "round";
         g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[0] + Math.sin(ang) * len * 0.5 + 2, p[1] + len * 0.5, p[0] + Math.sin(ang) * len, p[1] + len); g.stroke();
       }
     }
@@ -373,119 +466,121 @@ function qWater(g) {
 
 function qBridge(g) {
   const X0 = BR_X0, X1 = BR_X1;
-  const ribY = (x, k) => roadY(x) + 32 + k * 15;
+  const ribY = (x, k) => roadY(x) + BR_DECK + 2 + k * 15;
   g.save();
   // 石砌桥台（压住拱脚与水岸交界）
   for (const side of [0, 1]) {
-    const xa = side ? X1 - 54 : X0, xb = side ? X1 : X0 + 54;
+    const xa = side ? X1 - 64 : X0, xb = side ? X1 : X0 + 64;
     g.save();
-    g.beginPath(); g.moveTo(xa, roadY(xa) + 9); g.lineTo(xb, roadY(xb) + 9); g.lineTo(xb, 1000); g.lineTo(xa, 1000); g.closePath();
+    g.beginPath(); g.moveTo(xa, roadY(xa) + 9); g.lineTo(xb, roadY(xb) + 9); g.lineTo(xb, 1004); g.lineTo(xa, 1004); g.closePath();
     const gr = g.createLinearGradient(0, 848, 0, 1000);
     gr.addColorStop(0, "rgba(200,180,144,0.98)"); gr.addColorStop(1, "rgba(120,100,74,0.98)");
     g.fillStyle = gr; g.fill(); g.clip();
-    g.strokeStyle = "rgba(60,48,32,0.42)"; g.lineWidth = 1.6;
-    for (let r = 0; r < 7; r++) {
-      const yy = 864 + r * 21;
+    g.strokeStyle = "rgba(60,48,32,0.42)"; g.lineWidth = 1.9;
+    for (let r = 0; r < 8; r++) {
+      const yy = 858 + r * 24;
       g.beginPath(); g.moveTo(xa, yy); g.lineTo(xb, yy); g.stroke();
-      for (let xx = xa + ((r % 2) ? 15 : 3); xx < xb; xx += 27) { g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + 21); g.stroke(); }
+      for (let xx = xa + ((r % 2) ? 17 : 3); xx < xb; xx += 31) { g.beginPath(); g.moveTo(xx, yy); g.lineTo(xx, yy + 24); g.stroke(); }
     }
     g.restore();
-    g.strokeStyle = INK; g.lineWidth = 3.4; g.lineJoin = "round";
+    g.strokeStyle = INK; g.lineWidth = 3.8; g.lineJoin = "round";
     g.beginPath(); g.moveTo(xa, roadY(xa) + 9); g.lineTo(xb, roadY(xb) + 9); g.stroke();
   }
   // 拱腹淡木色 + 五道贯木拱
   g.save();
-  g.beginPath(); g.moveTo(X0 + 12, roadY(X0 + 12) + 26);
-  for (let x = X0 + 12; x <= X1 - 12; x += 12) g.lineTo(x, roadY(x) + 26);
-  for (let x = X1 - 12; x >= X0 + 12; x -= 12) g.lineTo(x, ribY(x, 4));
+  g.beginPath(); g.moveTo(X0 + 10, roadY(X0 + 10) + BR_DECK - 4);
+  for (let x = X0 + 10; x <= X1 - 10; x += 12) g.lineTo(x, roadY(x) + BR_DECK - 4);
+  for (let x = X1 - 10; x >= X0 + 10; x -= 12) g.lineTo(x, ribY(x, 4));
   g.closePath(); g.fillStyle = "rgba(150,112,72,0.30)"; g.fill();
   g.restore();
   for (let k = 4; k >= 0; k--) {
     const pts = [];
-    for (let x = X0 + 14; x <= X1 - 14; x += 16) pts.push([x, ribY(x, k)]);
-    ink.inkStroke(g, pts, { color: k === 0 ? INK : "#4b3826", width: 6.8 - k * 0.28, alpha: 0.9, seed: 700 + k, wobble: 0.55, taper: false, step: 9, passes: 2 });
-    g.strokeStyle = withAlpha("#d0a46a", 0.42); g.lineWidth = 1.4; g.beginPath();
-    for (let i = 0; i < pts.length; i++) { if (i === 0) g.moveTo(pts[i][0], pts[i][1] - 1.9); else g.lineTo(pts[i][0], pts[i][1] - 1.9); } g.stroke();
+    for (let x = X0 + 12; x <= X1 - 12; x += 14) pts.push([x, ribY(x, k)]);
+    ink.inkStroke(g, pts, { color: k === 0 ? INK : "#4b3826", width: 7.4 - k * 0.30, alpha: 0.9, seed: 700 + k, wobble: 0.55, taper: false, step: 9, passes: 2 });
+    g.strokeStyle = withAlpha("#d0a46a", 0.42); g.lineWidth = 1.6; g.beginPath();
+    for (let i = 0; i < pts.length; i++) { if (i === 0) g.moveTo(pts[i][0], pts[i][1] - 2); else g.lineTo(pts[i][0], pts[i][1] - 2); } g.stroke();
   }
   // 立木
-  for (let x = X0 + 44; x <= X1 - 40; x += 46) {
-    ink.inkStroke(g, [[x, roadY(x) + 30], [x, ribY(x, 4)]], { color: "#3b2c1e", width: 2.8, alpha: 0.85, seed: 720 + x, wobble: 0.4, taper: false, step: 5, passes: 1 });
+  for (let x = X0 + 44; x <= X1 - 42; x += 50) {
+    ink.inkStroke(g, [[x, roadY(x) + BR_DECK + 3], [x, ribY(x, 4)]], { color: "#3b2c1e", width: 3.0, alpha: 0.85, seed: 720 + Math.round(x), wobble: 0.4, taper: false, step: 5, passes: 1 });
   }
   // 剪刀撑
-  g.strokeStyle = withAlpha("#3b2c1e", 0.56); g.lineWidth = 2.3;
-  for (let x = X0 + 44; x <= X1 - 130; x += 92) {
-    g.beginPath(); g.moveTo(x, roadY(x) + 32); g.lineTo(x + 46, ribY(x + 46, 4)); g.moveTo(x + 46, roadY(x + 46) + 32); g.lineTo(x, ribY(x, 4)); g.stroke();
+  g.strokeStyle = withAlpha("#3b2c1e", 0.56); g.lineWidth = 2.5;
+  for (let x = X0 + 44; x <= X1 - 140; x += 100) {
+    g.beginPath(); g.moveTo(x, roadY(x) + BR_DECK + 3); g.lineTo(x + 50, ribY(x + 50, 4)); g.moveTo(x + 50, roadY(x + 50) + BR_DECK + 3); g.lineTo(x, ribY(x, 4)); g.stroke();
   }
-  // 桥面板（厚 30）：上缘 = 路面 roadY
+  // 桥面板（厚 BR_DECK=40）：上缘 = 路面 roadY
   g.save();
   g.beginPath(); g.moveTo(X0, roadY(X0));
   for (let x = X0; x <= X1; x += 8) g.lineTo(x, roadY(x));
-  for (let x = X1; x >= X0; x -= 8) g.lineTo(x, roadY(x) + 30);
+  for (let x = X1; x >= X0; x -= 8) g.lineTo(x, roadY(x) + BR_DECK);
   g.closePath();
-  const dg = g.createLinearGradient(0, 740, 0, 880);
+  const dg = g.createLinearGradient(0, 730, 0, 886);
   dg.addColorStop(0, "rgba(234,212,170,0.98)"); dg.addColorStop(0.5, "rgba(206,180,136,0.98)"); dg.addColorStop(1, "rgba(166,136,94,0.98)");
   g.fillStyle = dg; g.fill();
   g.save(); g.clip();
   // 木板缝（界画尺规线，沿桥面法向下切）
-  g.strokeStyle = "rgba(70,54,36,0.42)"; g.lineWidth = 1.6;
-  for (let x = X0 + 6; x <= X1 - 4; x += 17) { const k = roadSlope(x); g.beginPath(); g.moveTo(x + k * 2, roadY(x) - 2); g.lineTo(x - k * 28, roadY(x) + 31); g.stroke(); }
-  g.strokeStyle = "rgba(70,54,36,0.30)"; g.lineWidth = 1.2;
-  for (let x = X0; x <= X1; x += 8) { g.beginPath(); g.moveTo(x, roadY(x) + 15); g.lineTo(x + 8, roadY(x + 8) + 15); g.stroke(); }
+  g.strokeStyle = "rgba(70,54,36,0.42)"; g.lineWidth = 1.7;
+  for (let x = X0 + 6; x <= X1 - 4; x += 18) { const kk = roadSlope(x); g.beginPath(); g.moveTo(x + kk * 2, roadY(x) - 2); g.lineTo(x - kk * (BR_DECK - 2), roadY(x) + BR_DECK + 1); g.stroke(); }
+  g.strokeStyle = "rgba(70,54,36,0.30)"; g.lineWidth = 1.3;
+  for (let x = X0; x <= X1; x += 8) { g.beginPath(); g.moveTo(x, roadY(x) + 20); g.lineTo(x + 8, roadY(x + 8) + 20); g.stroke(); }
   // 中段压暗，给轮子压出一条路感
-  const rg = g.createLinearGradient(0, 740, 0, 880);
+  const rg = g.createLinearGradient(0, 730, 0, 886);
   rg.addColorStop(0, "rgba(92,68,42,0)"); rg.addColorStop(0.7, "rgba(92,68,42,0.12)"); rg.addColorStop(1, "rgba(92,68,42,0.05)");
-  g.fillStyle = rg; g.fillRect(X0, 730, X1 - X0, 160);
+  g.fillStyle = rg; g.fillRect(X0, 730, X1 - X0, 170);
   g.restore();
   // 桥面上下缘墨线
   const topLine = [], botLine = [];
-  for (let x = X0; x <= X1; x += 10) { topLine.push([x, roadY(x)]); botLine.push([x, roadY(x) + 30]); }
-  ink.inkStroke(g, topLine, { color: INK, width: 4.8, alpha: 0.95, seed: 731, wobble: 0.45, taper: false, step: 8, passes: 2 });
-  ink.inkStroke(g, botLine, { color: INK, width: 3.8, alpha: 0.9, seed: 732, wobble: 0.45, taper: false, step: 8, passes: 2 });
+  for (let x = X0; x <= X1; x += 10) { topLine.push([x, roadY(x)]); botLine.push([x, roadY(x) + BR_DECK]); }
+  ink.inkStroke(g, topLine, { color: INK, width: 5.0, alpha: 0.95, seed: 731, wobble: 0.45, taper: false, step: 8, passes: 2 });
+  ink.inkStroke(g, botLine, { color: INK, width: 4.0, alpha: 0.9, seed: 732, wobble: 0.45, taper: false, step: 8, passes: 2 });
   g.restore();
-  // 远侧栏杆：望柱高 92、上下横栏、栏板竖栱与斜撑
+  // 远侧栏杆：望柱高 RH、上下横栏、栏板竖栱与斜撑
   g.save();
-  const RH = 92;
-  g.strokeStyle = withAlpha(INK, 0.58); g.lineWidth = 1.5;
-  for (let x = X0 + 22; x <= X1 - 20; x += 13) { g.beginPath(); g.moveTo(x, roadY(x) - 5); g.lineTo(x, roadY(x) - 42); g.stroke(); }
-  g.strokeStyle = withAlpha(INK, 0.4); g.lineWidth = 1.4;
-  for (let i = 0; i < 18; i++) {
-    const xa = X0 + 28 + i * 64, xb = Math.min(X1 - 20, xa + 56);
-    g.beginPath(); g.moveTo(xa, roadY(xa) - 8); g.lineTo(xb, roadY(xb) - 44); g.moveTo(xa, roadY(xa) - 44); g.lineTo(xb, roadY(xb) - 8); g.stroke();
+  const RH = 118;
+  g.strokeStyle = withAlpha(INK, 0.58); g.lineWidth = 1.8;
+  for (let x = X0 + 24; x <= X1 - 22; x += 15) { g.beginPath(); g.moveTo(x, roadY(x) - 6); g.lineTo(x, roadY(x) - 56); g.stroke(); }
+  g.strokeStyle = withAlpha(INK, 0.4); g.lineWidth = 1.6;
+  for (let i = 0; i < 17; i++) {
+    const xa = X0 + 30 + i * 74, xb = Math.min(X1 - 24, xa + 64);
+    g.beginPath(); g.moveTo(xa, roadY(xa) - 8); g.lineTo(xb, roadY(xb) - 58); g.moveTo(xa, roadY(xa) - 58); g.lineTo(xb, roadY(xb) - 8); g.stroke();
   }
-  for (const oy of [-82, -48]) {
+  for (const oy of [-104, -62]) {
     const rail = []; for (let x = X0 + 10; x <= X1 - 10; x += 12) rail.push([x, roadY(x) + oy]);
-    ink.inkStroke(g, rail, { color: INK, width: oy === -82 ? 4.6 : 3.0, alpha: oy === -82 ? 0.92 : 0.8, seed: 740 + oy, wobble: 0.4, taper: false, step: 8, passes: 2 });
-    if (oy === -82) {
-      g.strokeStyle = "rgba(214,176,120,0.6)"; g.lineWidth = 1.6; g.beginPath();
-      rail.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y - 2.4); else g.lineTo(x, y - 2.4); }); g.stroke();
+    ink.inkStroke(g, rail, { color: INK, width: oy === -104 ? 5.4 : 3.4, alpha: oy === -104 ? 0.92 : 0.8, seed: 740 + oy, wobble: 0.4, taper: false, step: 8, passes: 2 });
+    if (oy === -104) {
+      g.strokeStyle = "rgba(214,176,120,0.6)"; g.lineWidth = 1.8; g.beginPath();
+      rail.forEach(([x, y], i) => { if (i === 0) g.moveTo(x, y - 2.8); else g.lineTo(x, y - 2.8); }); g.stroke();
     }
   }
-  for (let x = X0 + 22; x <= X1 - 18; x += 64) {
+  for (let x = X0 + 24; x <= X1 - 22; x += 76) {
     const y = roadY(x);
-    ink.inkStroke(g, [[x, y + 2], [x, y - RH]], { color: INK, width: 4.8, alpha: 0.92, seed: 760 + Math.round(x), wobble: 0.35, taper: false, step: 6, passes: 2 });
-    g.fillStyle = "#cdb78e"; g.strokeStyle = INK; g.lineWidth = 2.4;
-    g.beginPath(); g.ellipse(x, y - RH - 5, 7.5, 9.2, 0, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = "rgba(214,176,120,0.7)"; g.beginPath(); g.ellipse(x - 2, y - RH - 8, 2.4, 3.4, 0, 0, TAU); g.fill();
+    ink.inkStroke(g, [[x, y + 2], [x, y - RH]], { color: INK, width: 5.6, alpha: 0.92, seed: 760 + Math.round(x), wobble: 0.35, taper: false, step: 6, passes: 2 });
+    g.fillStyle = "#cdb78e"; g.strokeStyle = INK; g.lineWidth = 2.6;
+    g.beginPath(); g.ellipse(x, y - RH - 6, 8.6, 10.4, 0, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = "rgba(214,176,120,0.7)"; g.beginPath(); g.ellipse(x - 2.4, y - RH - 9.4, 2.8, 3.8, 0, 0, TAU); g.fill();
+    // 望柱上铜箍
+    g.strokeStyle = withAlpha(GAMBOGE, 0.85); g.lineWidth = 2.0; g.beginPath(); g.moveTo(x - 5.6, y - RH + 12); g.lineTo(x + 5.6, y - RH + 12); g.stroke();
   }
   g.restore();
-  // 桥头望柱与挂灯
+  // 桥头望柱与挂灯（随桥加宽放大）
   for (const x of [X0 + 8, X1 - 8]) {
     const y = roadY(x);
     g.save();
-    g.fillStyle = "#c1ad86"; g.strokeStyle = INK; g.lineWidth = 3.2;
-    g.beginPath(); g.roundRect(x - 11, y - 148, 22, 164, 4); g.fill(); g.stroke();
-    g.fillStyle = "#d0bc95"; g.beginPath(); g.roundRect(x - 14, y - 162, 28, 18, 4); g.fill(); g.stroke();
-    g.beginPath(); g.ellipse(x, y - 172, 13, 11, 0, 0, TAU); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(x, y - 183); g.lineTo(x, y - 200); g.stroke();
+    g.fillStyle = "#c1ad86"; g.strokeStyle = INK; g.lineWidth = 3.6;
+    g.beginPath(); g.roundRect(x - 13, y - 182, 26, 200, 5); g.fill(); g.stroke();
+    g.fillStyle = "#d0bc95"; g.beginPath(); g.roundRect(x - 17, y - 200, 34, 22, 5); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(x, y - 214, 16, 13, 0, 0, TAU); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(x, y - 227); g.lineTo(x, y - 250); g.stroke();
     const dir = x < 500 ? 1 : -1;
-    g.strokeStyle = INK; g.lineWidth = 3.2; g.beginPath(); g.moveTo(x, y - 142); g.lineTo(x + dir * 44, y - 156); g.stroke();
-    g.strokeStyle = withAlpha(INK, 0.8); g.lineWidth = 1.8; g.beginPath(); g.moveTo(x + dir * 42, y - 154); g.lineTo(x + dir * 42, y - 124); g.stroke();
-    g.fillStyle = "#b84d36"; g.beginPath(); g.ellipse(x + dir * 42, y - 100, 16, 22, 0, 0, TAU); g.fill();
-    g.strokeStyle = INK; g.lineWidth = 2.6; g.stroke();
-    g.strokeStyle = withAlpha("#f3e0b0", 0.6); g.lineWidth = 1.8; g.beginPath();
-    g.moveTo(x + dir * 42 - 7, y - 114); g.lineTo(x + dir * 42 - 7, y - 86); g.moveTo(x + dir * 42 + 7, y - 114); g.lineTo(x + dir * 42 + 7, y - 86); g.stroke();
-    g.strokeStyle = "#9d4030"; g.lineWidth = 3.0;
-    for (const sx of [-8, 0, 8]) { g.beginPath(); g.moveTo(x + dir * 42 + sx, y - 78); g.lineTo(x + dir * 42 + sx * 1.4, y - 58); g.stroke(); }
+    g.strokeStyle = INK; g.lineWidth = 3.8; g.beginPath(); g.moveTo(x, y - 176); g.lineTo(x + dir * 54, y - 194); g.stroke();
+    g.strokeStyle = withAlpha(INK, 0.8); g.lineWidth = 2.2; g.beginPath(); g.moveTo(x + dir * 52, y - 192); g.lineTo(x + dir * 52, y - 154); g.stroke();
+    g.fillStyle = "#b84d36"; g.beginPath(); g.ellipse(x + dir * 52, y - 122, 20, 28, 0, 0, TAU); g.fill();
+    g.strokeStyle = INK; g.lineWidth = 3.0; g.stroke();
+    g.strokeStyle = withAlpha("#f3e0b0", 0.6); g.lineWidth = 2.2; g.beginPath();
+    g.moveTo(x + dir * 52 - 9, y - 140); g.lineTo(x + dir * 52 - 9, y - 104); g.moveTo(x + dir * 52 + 9, y - 140); g.lineTo(x + dir * 52 + 9, y - 104); g.stroke();
+    g.strokeStyle = "#9d4030"; g.lineWidth = 3.6;
+    for (const sx of [-10, 0, 10]) { g.beginPath(); g.moveTo(x + dir * 52 + sx, y - 93); g.lineTo(x + dir * 52 + sx * 1.4, y - 66); g.stroke(); }
     g.restore();
   }
   g.restore();
@@ -501,17 +596,17 @@ function qBankStreet(g) {
     gr.addColorStop(0, "rgba(214,192,150,0.98)"); gr.addColorStop(0.35, "rgba(196,172,130,0.98)"); gr.addColorStop(1, "rgba(142,118,84,0.98)");
     g.fillStyle = gr; g.fillRect(xa, 842, w, 158);
     // 石板路：横缝 + 错缝竖线，向画面下方略微展开
-    g.strokeStyle = "rgba(66,52,34,0.36)"; g.lineWidth = 1.6;
-    const rows = [842, 860, 884, 916, 958, 1006];
+    g.strokeStyle = "rgba(66,52,34,0.38)"; g.lineWidth = 1.8;
+    const rows = [842, 868, 900, 938, 980, 1010];
     for (let r = 0; r < rows.length; r++) { g.beginPath(); g.moveTo(xa, rows[r]); g.lineTo(xb, rows[r]); g.stroke(); }
-    g.strokeStyle = "rgba(66,52,34,0.26)"; g.lineWidth = 1.3;
+    g.strokeStyle = "rgba(66,52,34,0.28)"; g.lineWidth = 1.5;
     for (let r = 0; r < rows.length - 1; r++) {
-      const step = 46 + r * 16, y0 = rows[r], y1 = rows[r + 1];
+      const step = 62 + r * 20, y0 = rows[r], y1 = rows[r + 1];
       for (let x = xa + ((r % 2) ? step * 0.5 : 8); x < xb; x += step) { g.beginPath(); g.moveTo(x, y0); g.lineTo(x - (x - 500) * 0.004, y1); g.stroke(); }
     }
     // 路缘石
-    ink.inkStroke(g, [[xa, 842], [(xa + xb) / 2, 842.6], [xb, 842]], { color: INK, width: 4.2, alpha: 0.86, seed: 800 + side, wobble: 0.6, taper: false, step: 8, passes: 2 });
-    g.strokeStyle = withAlpha("#f4e8cc", 0.5); g.lineWidth = 1.6; g.beginPath(); g.moveTo(xa, 845.4); g.lineTo(xb, 845.4); g.stroke();
+    ink.inkStroke(g, [[xa, 842], [(xa + xb) / 2, 842.6], [xb, 842]], { color: INK, width: 4.6, alpha: 0.86, seed: 800 + side, wobble: 0.6, taper: false, step: 8, passes: 2 });
+    g.strokeStyle = withAlpha("#f4e8cc", 0.5); g.lineWidth = 1.8; g.beginPath(); g.moveTo(xa, 845.8); g.lineTo(xb, 845.8); g.stroke();
     g.restore();
   }
 }
@@ -531,19 +626,40 @@ function qFarRoof(g, cx, topY, hw, hh, alpha) {
   g.restore();
 }
 
+function qFarPagoda(g, cx, baseY, topY, hw, alpha) {
+  g.save(); g.globalAlpha *= alpha;
+  const n = 4, th = (baseY - topY) / n;
+  for (let i = 0; i < n; i++) {
+    const yb = baseY - i * th, yt = yb - th, ww = hw * (1 - i * 0.15);
+    g.fillStyle = "rgba(216,198,160,0.55)"; g.fillRect(cx - ww * 0.56, yt + th * 0.36, ww * 1.12, th * 0.64);
+    g.strokeStyle = withAlpha(INK_SOFT, 0.42); g.lineWidth = 1.5; g.strokeRect(cx - ww * 0.56, yt + th * 0.36, ww * 1.12, th * 0.64);
+    g.strokeStyle = withAlpha(INK_SOFT, 0.3); g.lineWidth = 1.1;
+    for (let k = -1; k <= 1; k++) { g.strokeRect(cx + k * ww * 0.3 - ww * 0.09, yt + th * 0.48, ww * 0.18, th * 0.34); }
+    g.beginPath(); g.moveTo(cx - ww * 0.3, yt + th * 0.06); g.quadraticCurveTo(cx - ww * 0.68, yt + th * 0.24, cx - ww, yt + th * 0.36); g.lineTo(cx - ww * 1.03, yt + th * 0.32);
+    g.lineTo(cx + ww * 1.03, yt + th * 0.32); g.lineTo(cx + ww, yt + th * 0.36); g.quadraticCurveTo(cx + ww * 0.68, yt + th * 0.24, cx + ww * 0.3, yt + th * 0.06); g.closePath();
+    g.fillStyle = "rgba(100,120,124,0.52)"; g.fill(); g.strokeStyle = withAlpha(INK_SOFT, 0.58); g.lineWidth = 1.8; g.stroke();
+  }
+  g.strokeStyle = withAlpha(INK_SOFT, 0.62); g.lineWidth = 2.0; g.beginPath(); g.moveTo(cx, topY); g.lineTo(cx, topY - 20); g.stroke();
+  g.fillStyle = withAlpha(INK_SOFT, 0.5); g.beginPath(); g.ellipse(cx, topY - 12, 3.5, 7, 0, 0, TAU); g.fill();
+  g.restore();
+}
+
 function qFarCity(g) {
   g.save();
   // 天际淡树（烟柳长堤）
   const rng = seededRandom(621);
-  for (let i = 0; i < 42; i++) {
-    const bx = VIEW_L + 20 + i * 43 + rng() * 18, by = 506 + rng() * 30, r = 22 + rng() * 18;
-    g.fillStyle = withAlpha(rng() < 0.5 ? "#5e7b5c" : "#738a6a", 0.22 + rng() * 0.16);
+  for (let i = 0; i < 44; i++) {
+    const bx = VIEW_L + 14 + i * 41 + rng() * 18, by = 512 + rng() * 30, r = 24 + rng() * 20;
+    g.fillStyle = withAlpha(rng() < 0.5 ? "#5e7b5c" : "#738a6a", 0.20 + rng() * 0.16);
     g.beginPath(); g.ellipse(bx, by - r * 0.3, r, r * 0.7, 0, 0, TAU); g.fill();
-    g.strokeStyle = withAlpha(INK_SOFT, 0.32); g.lineWidth = 2.2; g.beginPath(); g.moveTo(bx, by + 54); g.lineTo(bx, by); g.stroke();
+    g.strokeStyle = withAlpha(INK_SOFT, 0.30); g.lineWidth = 2.4; g.beginPath(); g.moveTo(bx, by + 56); g.lineTo(bx, by); g.stroke();
   }
-  // 远排屋顶（放大到与主角同一世界比例）
-  const roofs = [[-330, 452, 132, 80], [-152, 476, 110, 70], [22, 446, 128, 80], [206, 466, 112, 72], [388, 448, 124, 78], [566, 470, 116, 72], [742, 450, 128, 80], [922, 468, 116, 74], [1094, 452, 122, 78], [1272, 470, 110, 74]];
-  for (const [cx, ty, hw, hh] of roofs) qFarRoof(g, cx, ty, hw, hh, 0.88);
+  // 更远一重屋脊（淡墨剪影）
+  const farRoofs = [[-250, 372, 140, 82], [-10, 352, 156, 88], [250, 370, 138, 82], [520, 350, 152, 88], [790, 368, 140, 82], [1030, 352, 156, 88], [1290, 370, 140, 82]];
+  for (const [cx, ty, hw, hh] of farRoofs) qFarRoof(g, cx, ty, hw, hh, 0.42);
+  // 近一重远排屋顶（放大到与主角同一世界比例）
+  const roofs = [[-320, 438, 172, 102], [-72, 468, 148, 90], [168, 442, 164, 98], [418, 470, 150, 92], [662, 444, 172, 102], [904, 468, 152, 94], [1138, 440, 172, 102], [1362, 468, 144, 90]];
+  for (const [cx, ty, hw, hh] of roofs) qFarRoof(g, cx, ty, hw, hh, 0.8);
   // 城楼与城墙（右侧远景）
   g.save(); g.globalAlpha *= 0.8;
   g.fillStyle = "rgba(196,176,136,0.92)"; g.fillRect(1120, 392, 292, 118);
@@ -553,6 +669,8 @@ function qFarCity(g) {
   g.fillStyle = "rgba(214,196,158,0.88)"; g.fillRect(1204, 348, 112, 42); g.strokeStyle = withAlpha(INK, 0.6); g.lineWidth = 2.0; g.strokeRect(1204, 348, 112, 42);
   g.restore();
   g.save(); g.globalAlpha *= 0.78; qRoof(g, 1260, 282, 52, 350, 112, { tile: "#6b8084", seed: 77, upturn: 16 }); g.restore();
+  // 寺塔（左侧楼群与中央酒楼之间的天际缺口）
+  qFarPagoda(g, 462, 540, 178, 34, 0.66);
   g.restore();
 }
 
@@ -565,17 +683,17 @@ function drawQmBg(g) {
   g.save(); g.strokeStyle = "rgba(110,86,52,0.05)"; g.lineWidth = 1;
   for (let x = VIEW_L; x < VIEW_R; x += 22) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, 1000); g.stroke(); }
   g.restore();
-  // 淡云暖霞
-  ink.inkBlob(g, 856, 118, 260, 46, { color: "#f8f0da", alpha: 0.5, seed: 64, layers: 2, soft: 0.95 });
-  ink.inkBlob(g, 370, 92, 210, 34, { color: "#f8f0da", alpha: 0.45, seed: 65, layers: 2, soft: 0.95 });
-  ink.inkBlob(g, 1196, 158, 170, 30, { color: "#f8f0da", alpha: 0.4, seed: 66, layers: 2, soft: 0.95 });
+  // 淡云暖霞（挪到放大后楼群之上的天际缺口）
+  ink.inkBlob(g, 286, 84, 230, 38, { color: "#f8f0da", alpha: 0.5, seed: 64, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, 660, 22, 150, 20, { color: "#f8f0da", alpha: 0.42, seed: 65, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, 1228, 14, 170, 22, { color: "#f8f0da", alpha: 0.4, seed: 66, layers: 2, soft: 0.95 });
   // 淡日与归雁
   g.save();
-  g.beginPath(); g.arc(1014, 152, 48, 0, TAU); g.fillStyle = "rgba(250,238,206,0.68)"; g.fill();
+  g.beginPath(); g.arc(430, 112, 44, 0, TAU); g.fillStyle = "rgba(250,238,206,0.68)"; g.fill();
   g.strokeStyle = withAlpha(INK_SOFT, 0.3); g.lineWidth = 2.2; g.stroke();
-  g.beginPath(); g.arc(1014, 152, 58, 0, TAU); g.strokeStyle = withAlpha(INK_SOFT, 0.14); g.lineWidth = 1.2; g.stroke();
+  g.beginPath(); g.arc(430, 112, 54, 0, TAU); g.strokeStyle = withAlpha(INK_SOFT, 0.14); g.lineWidth = 1.2; g.stroke();
   g.restore();
-  const birds = [[800, 152, 1.1], [758, 170, 0.86], [840, 178, 0.86], [716, 188, 0.7], [878, 196, 0.72], [684, 206, 0.56], [910, 212, 0.56], [596, 164, 0.68], [562, 180, 0.54], [626, 182, 0.54], [1120, 222, 0.6], [1086, 238, 0.5], [1150, 238, 0.5]];
+  const birds = [[128, 128, 1.1], [90, 146, 0.86], [166, 152, 0.86], [250, 118, 0.7], [214, 138, 0.72], [302, 128, 0.56], [342, 112, 0.56], [58, 92, 0.68], [28, 110, 0.54], [88, 102, 0.54], [386, 88, 0.6], [356, 134, 0.5], [408, 122, 0.5]];
   for (const [bx, by, bs] of birds) {
     g.strokeStyle = withAlpha(INK_SOFT, 0.44); g.lineWidth = 2.3 * bs; g.lineCap = "round";
     g.beginPath(); g.moveTo(bx - 14 * bs, by - 4 * bs); g.quadraticCurveTo(bx - 6 * bs, by - 8 * bs, bx, by); g.quadraticCurveTo(bx + 6 * bs, by - 8 * bs, bx + 14 * bs, by - 4 * bs); g.stroke();
@@ -583,34 +701,48 @@ function drawQmBg(g) {
   qFarCity(g);
   qWater(g);
   // 漕船（放大后的远景船队，桅杆探出桥面）
-  qBoat(g, 786, 974, 1.5, { crew: 4, flag: "#b4563f" });
-  qBoat(g, 236, 979, 0.98, { crew: 3, flag: "#587f84" });
-  qBoat(g, 468, 993, 0.66, { crew: 1, mast: false });
-  qBoat(g, -26, 982, 0.9, { crew: 2, flag: "#bf9a4c" });
-  qBoat(g, 978, 988, 0.6, { crew: 2, mast: false });
-  // 两岸酒楼（左：正店；右：脚店与茶坊）——按放大后的世界比例重排
-  qHouse(g, { cx: -258, baseY: 856, w: 250, h: 352, roofH: 86, twoStory: true, bays: 4, kinds: ["lattice", "open", "lattice", "open"], sign: "正店", cloth: RUST_L, seed: 41 });
-  qHouse(g, { cx: 1224, baseY: 858, w: 300, h: 360, roofH: 90, twoStory: true, bays: 5, kinds: ["lattice", "open", "lattice", "open", "lattice"], sign: "脚店", cloth: "#8fa69a", seed: 43 });
-  qHouse(g, { cx: 1064, baseY: 858, w: 88, h: 152, roofH: 46, bays: 2, kinds: ["open", "lattice"], sign: "茶坊", cloth: GAMBOGE, seed: 49 });
-  qCaiLou(g, -340, 854, 86, 174, 51);
-  qCaiLou(g, 1334, 856, 94, 186, 53);
+  qBoat(g, 796, 980, 1.68, { crew: 4, flag: "#b4563f" });
+  qBoat(g, 238, 986, 1.12, { crew: 3, flag: "#587f84" });
+  qBoat(g, 476, 996, 0.78, { crew: 1, mast: false });
+  qBoat(g, -22, 988, 1.0, { crew: 2, flag: "#bf9a4c" });
+  qBoat(g, 990, 992, 0.68, { crew: 2, mast: false });
+  // ===== 放大后的沿街楼群（世界坐标 1.0×；跨桥处以桥面为遮挡边界） =====
+  g.save();
+  const sky = new Path2D();
+  sky.rect(VIEW_L - 40, -40, VIEW_W + 80, 1080);
+  sky.moveTo(BR_X0, roadY(BR_X0));
+  for (let x = BR_X0; x <= BR_X1; x += 10) sky.lineTo(x, roadY(x));
+  sky.lineTo(BR_X1, 1040); sky.lineTo(BR_X0, 1040); sky.closePath();
+  g.clip(sky, "evenodd");
+  // 左：脚店（三重檐）
+  qTavern(g, { cx: -196, baseY: 858, w: 376, h: 680, roofH: 118, bays: 4, kinds: ["lattice", "open", "lattice", "open"], sign: "脚店", sideSign: "美酒", cloth: RUST_L, tile: "#5f7c82", seed: 41 });
+  // 左中：茶坊（两层，间奏）
+  qHouse(g, { cx: 388, baseY: 856, w: 250, h: 470, roofH: 88, twoStory: true, bays: 4, kinds: ["lattice", "open", "lattice", "open"], sign: "茶坊", cloth: GAMBOGE, seed: 49, tile: "#6b8084" });
+  // 中：酒楼（三重檐，鹈鹕身后的天际线）
+  qTavern(g, { cx: 713, baseY: 858, w: 340, h: 690, roofH: 113, bays: 4, kinds: ["lattice", "open", "lattice", "open"], sign: "酒楼", sideSign: "新酒", cloth: "#8fa69a", tile: "#5c7a80", seed: 45 });
+  // 右：正店（三重檐，全场最高）
+  qTavern(g, { cx: 1118, baseY: 858, w: 436, h: 698, roofH: 130, bays: 5, kinds: ["lattice", "open", "lattice", "open", "lattice"], sign: "正店", sideSign: "酒", cloth: RUST_L, tile: "#5f7c82", seed: 43 });
   // 酒旗旗杆（旗面为动态层）
   for (const f of FLAGS) {
-    ink.inkStroke(g, [[f.px, 842], [f.px - 4, 620], [f.px + 2, f.top - 26]], { color: "#4a3725", width: 6.0, alpha: 0.92, seed: f.seed, wobble: 0.6, taper: false, step: 6, passes: 2 });
-    g.fillStyle = "#c3a15d"; g.strokeStyle = INK; g.lineWidth = 1.8; g.beginPath(); g.arc(f.px + 2, f.top - 28, 5.0, 0, TAU); g.fill(); g.stroke();
+    ink.inkStroke(g, [[f.px, 842], [f.px - 3, (842 + f.top) / 2], [f.px + 2, f.top - 26]], { color: "#4a3725", width: 6.4, alpha: 0.92, seed: f.seed, wobble: 0.6, taper: false, step: 6, passes: 2 });
+    g.fillStyle = "#c3a15d"; g.strokeStyle = INK; g.lineWidth = 1.8; g.beginPath(); g.arc(f.px + 2, f.top - 28, 5.6, 0, TAU); g.fill(); g.stroke();
     g.strokeStyle = "#4a3725"; g.lineWidth = 3.6; g.beginPath(); g.moveTo(f.px + 2, f.top); g.lineTo(f.px + f.w + 8, f.top - 6); g.stroke();
   }
+  g.restore();
+  // 彩楼欢门（桥头两侧街面）
+  qCaiLou(g, -246, 854, 116, 286, 51);
+  qCaiLou(g, 1320, 856, 108, 304, 53);
   // 街面
   qBankStreet(g);
   // 虹桥（含桥台、拱骨、桥板、栏杆、桥头灯）
   qBridge(g);
-  // 桥头垂柳与摊担
-  qWillow(g, -154, 846, 304, 24, 631, {});
-  qWillow(g, 1044, 846, 314, -22, 632, {});
-  qWillow(g, 1360, 848, 292, -26, 633, {});
-  qWillow(g, -376, 848, 286, 22, 634, {});
-  qStall(g, -186, 842, 1.12);
-  qStall(g, 1076, 842, 1.12);
+  // 桥头垂柳与摊担（放大）
+  qWillow(g, -146, 848, 430, 30, 631, {});
+  qWillow(g, 1148, 848, 448, -26, 632, {});
+  qWillow(g, 1368, 848, 404, -28, 633, {});
+  qWillow(g, -374, 848, 396, 24, 634, {});
+  qStall(g, -270, 848, 2.8);
+  qStall(g, 1272, 848, 2.8);
   // 飘落的柳絮
   const rngS = seededRandom(661);
   for (let i = 0; i < 40; i++) { g.fillStyle = withAlpha("#f6f0de", 0.5 + rngS() * 0.3); g.beginPath(); g.ellipse(VIEW_L + rngS() * VIEW_W, 360 + rngS() * 420, 1.5 + rngS() * 1.6, 1 + rngS(), rngS() * 3, 0, TAU); g.fill(); }
@@ -635,36 +767,37 @@ function qStall(g, x, y, s = 1) {
 
 /* 酒旗（旗面随本地时间飘动） */
 const FLAGS = [
-  { px: -124, top: 356, w: 52, h: 96, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 811, phase: 0.4 },
-  { px: 1104, top: 342, w: 54, h: 98, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 812, phase: 1.7 },
-  { px: 1302, top: 382, w: 44, h: 80, text: "新酒", color: "#e6d6b0", textColor: "#4a3320", seed: 813, phase: 2.6 },
+  { px: -120, top: 272, w: 72, h: 136, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 811, phase: 0.4 },
+  { px: 884, top: 292, w: 64, h: 120, text: "酒", color: "#efe4c6", textColor: "#3a2a1b", seed: 812, phase: 1.7 },
+  { px: 1288, top: 344, w: 56, h: 112, text: "新酒", color: "#e6d6b0", textColor: "#4a3320", seed: 813, phase: 2.6 },
+  { px: 218, top: 300, w: 66, h: 124, text: "茶", color: "#efe4c6", textColor: "#3a2a1b", seed: 814, phase: 1.1 },
 ];
 
 function drawQmFlags(ctx, t) {
   for (const f of FLAGS) {
     const sw = Math.sin(t * 2.6 + f.phase) * 0.5 + 0.5;
-    const w = f.w, h = f.h;
+    const w = f.w, h = f.h, k = h / 96;
     ctx.save();
     ctx.translate(f.px + 6, f.top - 3);
     const topPts = [], botPts = [];
     for (let i = 0; i <= 6; i++) {
       const u = i / 6;
-      const wave = Math.sin(t * 3.1 + f.phase - u * 3.2) * (2 + u * 6) * (0.55 + 0.45 * sw);
-      topPts.push([u * w, wave * 0.2 - u * 4]);
-      botPts.push([u * w + wave * 0.7, h - u * 6 + wave]);
+      const wave = Math.sin(t * 3.1 + f.phase - u * 3.2) * (2 + u * 6) * (0.55 + 0.45 * sw) * k;
+      topPts.push([u * w, wave * 0.2 - u * 4 * k]);
+      botPts.push([u * w + wave * 0.7, h - u * 6 * k + wave]);
     }
     ctx.beginPath(); ctx.moveTo(topPts[0][0], topPts[0][1]);
     for (let i = 1; i <= 6; i++) ctx.lineTo(topPts[i][0], topPts[i][1]);
     for (let i = 6; i >= 0; i--) ctx.lineTo(botPts[i][0], botPts[i][1]);
     ctx.closePath();
-    ctx.fillStyle = withAlpha(f.color, 0.94); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.0; ctx.lineJoin = "round"; ctx.stroke();
-    ctx.strokeStyle = "rgba(157,64,48,0.7)"; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.moveTo(2, 2); ctx.lineTo(2, h - 5); ctx.stroke();
+    ctx.fillStyle = withAlpha(f.color, 0.94); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.0 + 0.5 * k; ctx.lineJoin = "round"; ctx.stroke();
+    ctx.strokeStyle = "rgba(157,64,48,0.7)"; ctx.lineWidth = 2.2 * k;
+    ctx.beginPath(); ctx.moveTo(2 * k, 2 * k); ctx.lineTo(2 * k, h - 5 * k); ctx.stroke();
     // 字（随笔势略摆）
-    const fs = f.text.length > 1 ? 26 : 46;
+    const fs = f.text.length > 1 ? f.h * 0.27 : f.w * 0.8;
     for (let i = 0; i < f.text.length; i++) {
-      const cy = h * 0.32 + i * fs * 1.08 + (f.text.length > 1 ? 0 : 0);
-      const wave = Math.sin(t * 3.1 + f.phase - 0.45 * 3.2) * (2 + 0.45 * 6) * (0.55 + 0.45 * sw);
+      const cy = f.h * 0.30 + i * fs * 1.06;
+      const wave = Math.sin(t * 3.1 + f.phase - 0.45 * 3.2) * (2 + 0.45 * 6) * (0.55 + 0.45 * sw) * k;
       ctx.save(); ctx.translate(w * 0.5 + wave * 0.5, cy); ctx.rotate(Math.sin(t * 2.6 + f.phase) * 0.07);
       drawText(ctx, f.text[i], 0, 0, { size: fs, family: "kai", weight: "bold", color: f.textColor, align: "center", baseline: "middle" });
       ctx.restore();
@@ -698,41 +831,40 @@ function drawQmTitle(ctx) {
 
 const ROBES = ["#c9b58f", "#8ba3a3", "#bb8b6d", "#bfa55e", "#93a582", "#cba69c", "#6f8b99", "#d9c49b"];
 const PEOPLE_DEF = [
-  // 左岸街市（近排脚底贴路面 y=roadY(x)+3；back 为桥面远排：抬高 16、体型略小，画得略淡形成纵深）
-  { x: -378, s: 1.95, type: "scholar", c: 1, d: 1, react: 2.22 },
-  { x: -326, s: 1.9, type: "woman", c: 5, d: 1, react: 2.34 },
-  { x: -250, s: 2.0, type: "merchant", c: 2, d: 1, react: 2.06 },
-  { x: -198, s: 1.42, type: "child", c: 4, d: 1, react: 1.9 },
-  { x: -160, s: 1.98, type: "elder", c: 0, d: 1, react: 2.12 },
-  // 虹桥近排（间距拉开，留出车轮所在的路面与栏杆）
-  { x: -102, s: 1.96, type: "scholar", c: 4, d: 1, react: 2.1 },
-  { x: 36, s: 1.92, type: "woman", c: 1, d: 1, react: 2.26 },
-  { x: 176, s: 2.0, type: "elder", c: 0, d: 1, react: 2.18 },
-  { x: 330, s: 1.44, type: "child", c: 2, d: 1, react: 1.86 },
-  { x: 498, s: 1.98, type: "merchant", c: 7, d: 1, react: 2.06 },
-  { x: 690, s: 1.94, type: "woman", c: 3, d: 1, react: 2.18 },
-  { x: 840, s: 1.96, type: "scholar", c: 4, d: 1, react: 2.0 },
-  { x: 958, s: 1.9, type: "porter", c: 0, d: 1, react: 2.3 },
-  // 虹桥远排（桥的另一侧，稍小、略高）
-  { x: -38, s: 1.4, type: "scholar", c: 1, d: 1, react: 2.2, back: true },
-  { x: 106, s: 1.42, type: "porter", c: 3, d: 1, react: 2.12, back: true },
-  { x: 256, s: 1.36, type: "woman", c: 3, d: 1, react: 2.06, back: true },
-  { x: 420, s: 1.42, type: "merchant", c: 6, d: 1, react: 2.24, back: true },
-  { x: 596, s: 1.38, type: "scholar", c: 0, d: 1, react: 1.98, back: true },
-  { x: 770, s: 1.4, type: "woman", c: 4, d: 1, react: 2.14, back: true },
-  { x: 906, s: 1.36, type: "elder", c: 7, d: 1, react: 2.22, back: true },
-  // 右岸街市
-  { x: 1046, s: 1.94, type: "woman", c: 1, d: -1, react: 2.2 },
-  { x: 1106, s: 2.0, type: "merchant", c: 1, d: -1, react: 2.08 },
-  { x: 1180, s: 1.96, type: "scholar", c: 0, d: -1, react: 2.22 },
-  { x: 1250, s: 1.98, type: "elder", c: 7, d: -1, react: 2.0 },
-  { x: 1312, s: 1.46, type: "child", c: 3, d: -1, react: 1.9 },
-  { x: 1354, s: 1.96, type: "merchant", c: 5, d: -1, react: 2.28 },
-  // 前景两位稍大的看客（收边、增层次）
-  { x: -318, y: 966, s: 2.5, type: "scholar", c: 1, d: 1, react: 2.1, fg: true },
-  { x: 1318, y: 966, s: 2.42, type: "elder", c: 0, d: -1, react: 2.2, fg: true },
+  // 左岸街市（放大后的成人 s≈2.66–2.72，身高约 176–180；脚底贴路面 y=roadY(x)+3）
+  { x: -364, s: 2.70, type: "scholar", c: 1, d: 1, react: 2.22 },
+  { x: -324, s: 1.92, type: "child", c: 4, d: 1, react: 1.9 },
+  { x: -184, s: 2.68, type: "woman", c: 5, d: 1, react: 2.34 },
+  // 虹桥近排（间距拉开，留出车轮所在的路面；s≈2.45–2.56，身高约 162–169）
+  { x: -112, s: 2.52, type: "scholar", c: 4, d: 1, react: 2.1 },
+  { x: 46, s: 2.48, type: "woman", c: 1, d: 1, react: 2.26 },
+  { x: 148, s: 1.92, type: "child", c: 2, d: 1, react: 1.86 },
+  { x: 206, s: 2.56, type: "elder", c: 0, d: 1, react: 2.18 },
+  { x: 362, s: 2.50, type: "merchant", c: 7, d: 1, react: 2.06 },
+  { x: 522, s: 2.45, type: "scholar", c: 4, d: 1, react: 2.0 },
+  { x: 692, s: 2.50, type: "woman", c: 3, d: 1, react: 2.18 },
+  { x: 766, s: 1.9, type: "child", c: 6, d: 1, react: 1.9 },
+  { x: 852, s: 2.52, type: "scholar", c: 4, d: 1, react: 2.0 },
+  { x: 1004, s: 2.50, type: "merchant", c: 7, d: 1, react: 2.06 },
+  { x: 1108, s: 2.48, type: "porter", c: 0, d: 1, react: 2.3 },
+  // 虹桥远排（桥的另一侧，稍小、略高，s≈1.94–2.02，身高约 128–133）
+  { x: -64, s: 2.0, type: "scholar", c: 1, d: 1, react: 2.2, back: true },
+  { x: 112, s: 2.02, type: "porter", c: 3, d: 1, react: 2.12, back: true },
+  { x: 196, s: 1.96, type: "woman", c: 5, d: 1, react: 2.16, back: true },
+  { x: 286, s: 1.94, type: "woman", c: 3, d: 1, react: 2.06, back: true },
+  { x: 372, s: 1.86, type: "child", c: 4, d: 1, react: 2.15, back: true },
+  { x: 462, s: 2.02, type: "merchant", c: 6, d: 1, react: 2.24, back: true },
+  { x: 552, s: 1.86, type: "child", c: 1, d: 1, react: 2.0, back: true },
+  { x: 640, s: 1.98, type: "scholar", c: 0, d: 1, react: 1.98, back: true },
+  { x: 806, s: 2.0, type: "woman", c: 4, d: 1, react: 2.14, back: true },
+  { x: 878, s: 1.96, type: "elder", c: 5, d: 1, react: 2.1, back: true },
+  { x: 956, s: 1.94, type: "elder", c: 7, d: 1, react: 2.22, back: true },
+  // 右岸街市（s≈2.72–2.78，身高约 180–184）
+  { x: 1178, s: 2.76, type: "merchant", c: 1, d: -1, react: 2.08 },
+  { x: 1212, s: 1.92, type: "child", c: 3, d: -1, react: 1.9 },
+  { x: 1352, s: 2.74, type: "elder", c: 7, d: -1, react: 2.0 },
 ];
-const PEOPLE = PEOPLE_DEF.map((p, i) => ({ ...p, y: p.y ?? roadY(p.x) + (p.back ? -16 : 3), ph: p.ph ?? ((i * 1.73) % 5) }));
+const PEOPLE = PEOPLE_DEF.map((p, i) => ({ ...p, y: p.y ?? roadY(p.x) + (p.back ? -22 : 3), ph: p.ph ?? ((i * 1.73) % 5) }));
 
 function drawPerson(ctx, p, t, local) {
   const s = p.s, dir = p.d;
@@ -1349,7 +1481,7 @@ function qmRig(ctx, pose, t, local) {
   qmWingNear(ctx, pose, t, local);
 }
 /* ============================== render ============================== */
-const BG_QM = "s06_qm_bg_v3";
+const BG_QM = "s06_qm_bg_v4";
 export default {
   id: "s06_qingming",
   render(ctx, t, env) {

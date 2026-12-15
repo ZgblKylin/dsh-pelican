@@ -13,6 +13,9 @@ import {
 const { seededRandom, traceSmooth, withAlpha, TAU, clamp, lerp, smoothstep, window01, drawText } = kit;
 
 const LEFT = -3500 / 9, RIGHT = 12500 / 9, VIEW_W = RIGHT - LEFT, OX = -LEFT;
+// 远景宽幅出血：卷轴边界进出场时 dx 最大可到 ±1777.8，远景需覆盖 [-1030, 2150] 的岩壁世界。
+const FAR_L = -1030, FAR_R = 2150, FAR_W = FAR_R - FAR_L;
+const PARALLAX = 0.38; // 远景屏幕速度 ≈ 0.38 × SCROLL_SPEED
 
 // 矿物颜料盘
 const P = {
@@ -92,7 +95,9 @@ function exclaim(ctx, x, y, s, alpha, color, rot) {
 }
 
 // ---------------------------------------------------------------- cached rock base
-const BG_KEY = 's01_sahara_rock_v7';
+const BG_KEY = 's01_sahara_rock_v8';      // 远景岩壁（宽幅、慢速视差）
+const ROAD_KEY = 's01_sahara_road_v8';    // 中景路面（1.0× 世界层）
+const VIG_KEY = 's01_sahara_vignette_v8'; // 屏幕空间暗角
 
 function drawSunTotem(g, cx, cy, r, col, alpha, seed) {
   g.save(); g.globalAlpha *= alpha;
@@ -154,12 +159,12 @@ function drawCrack(g, x, y, ang, len, width, seed, depth) {
   }
 }
 
-function buildSaharaBase(g) {
-  g.save(); g.translate(OX, 0);
+function buildSaharaFar(g) {
+  g.save(); g.translate(-FAR_L, 0);
   // 1) 赭石底色
   const bg = g.createLinearGradient(0, 0, 90, 1000);
   bg.addColorStop(0, '#c9965e'); bg.addColorStop(0.42, '#c38a52'); bg.addColorStop(0.8, '#b37846'); bg.addColorStop(1, '#9b633a');
-  g.fillStyle = bg; g.fillRect(LEFT, 0, VIEW_W, 1000);
+  g.fillStyle = bg; g.fillRect(FAR_L, 0, FAR_W, 1000);
 
   // 2) 大尺度矿物晕染（低分辨率 fbm 放大）
   const nw = 300, nh = 169;
@@ -178,12 +183,12 @@ function buildSaharaBase(g) {
     const k = (j * nw + i) * 4; id.data[k] = r; id.data[k + 1] = gg; id.data[k + 2] = b; id.data[k + 3] = 255;
   }
   sc.putImageData(id, 0, 0);
-  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.84; g.drawImage(sm, LEFT, 0, VIEW_W, 1000); g.restore();
+  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.84; g.drawImage(sm, FAR_L, 0, FAR_W, 1000); g.restore();
 
   // 3) 岩壁凹凸阴影（软渐变）
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 40; i++) {
     const rng = seededRandom(700 + i);
-    const x = LEFT + rng() * VIEW_W, y = 20 + rng() * 860;
+    const x = FAR_L + rng() * FAR_W, y = 20 + rng() * 860;
     const rx = 90 + rng() * 200, ry = 34 + rng() * 95, rot = (rng() - 0.5) * 0.5;
     g.save(); g.translate(x, y); g.rotate(rot); g.scale(rx, ry);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
@@ -195,7 +200,7 @@ function buildSaharaBase(g) {
   // 4) 横向岩层带
   for (let k = 0; k < 8; k++) {
     const y0 = 34 + k * 108; const top = [], bot = [];
-    for (let x = LEFT - 24; x <= RIGHT + 24; x += 44) {
+    for (let x = FAR_L - 24; x <= FAR_R + 24; x += 44) {
       const wob = 14 * Math.sin(x * 0.0065 + k * 1.9) + 22 * (kit.noise1D(x * 0.004 + k * 13.7, 41) - 0.5) * 2;
       top.push([x, y0 + wob]); bot.push([x, y0 + 80 + wob * 0.7 + 12 * Math.sin(x * 0.012 + k)]);
     }
@@ -210,9 +215,9 @@ function buildSaharaBase(g) {
   }
 
  // 5) 片状剥落的岩石小面（高光 + 暗部）
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 268; i++) {
     const rng = seededRandom(1100 + i);
-    const x = LEFT + rng() * VIEW_W, y = rng() * 880, w = 14 + rng() * 86, h = 7 + rng() * 30, rot = (rng() - 0.5) * 1.2;
+    const x = FAR_L + rng() * FAR_W, y = rng() * 880, w = 14 + rng() * 86, h = 7 + rng() * 30, rot = (rng() - 0.5) * 1.2;
     const pts = [];
     const nv = 5 + Math.floor(rng() * 2);
     for (let j = 0; j < nv; j++) { const a = (j / nv) * TAU + rot; const rr = 0.68 + rng() * 0.58; pts.push([x + Math.cos(a) * w * rr, y + Math.sin(a) * h * rr]); }
@@ -233,10 +238,10 @@ function buildSaharaBase(g) {
     }
     tg.putImageData(im, 0, 0);
   });
-  g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.5; g.fillStyle = g.createPattern(grainTile, 'repeat'); g.fillRect(LEFT, 0, VIEW_W, 1000); g.restore();
+  g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.5; g.fillStyle = g.createPattern(grainTile, 'repeat'); g.fillRect(FAR_L, 0, FAR_W, 1000); g.restore();
   // 5c) 石面小孔与剥落坑
-  for (let i = 0; i < 620; i++) {
-    const rng = seededRandom(9000 + i); const x = LEFT + rng() * VIEW_W, y = rng() * 880, r = 0.7 + rng() * 3.2;
+  for (let i = 0; i < 1110; i++) {
+    const rng = seededRandom(9000 + i); const x = FAR_L + rng() * FAR_W, y = rng() * 880, r = 0.7 + rng() * 3.2;
     g.fillStyle = rng() < 0.55 ? 'rgba(66,34,18,' + (0.10 + rng() * 0.2) + ')' : 'rgba(248,216,164,' + (0.09 + rng() * 0.2) + ')';
     g.beginPath(); g.ellipse(x, y, r, r * (0.5 + rng() * 0.5), rng() * 3, 0, TAU); g.fill();
     if (rng() < 0.4) { g.fillStyle = 'rgba(248,216,164,0.2)'; g.beginPath(); g.arc(x + 0.7, y - r * 0.55, r * 0.55, 0, TAU); g.fill(); }
@@ -245,16 +250,18 @@ function buildSaharaBase(g) {
   // 6) 裂隙（暗线 + 受光边）
   const cracks = [[-320, 90, 0.5, 210, 3.2], [-170, 250, 0.9, 160, 2.6], [60, 40, 0.9, 180, 3.4], [420, 0, 1.0, 150, 2.6], [745, 0, 1.2, 190, 3.1],
     [1010, 40, 0.85, 200, 3.0], [1310, 70, 1.15, 180, 3.2], [-370, 520, 0.3, 170, 2.4], [300, 560, 0.55, 150, 2.2], [960, 480, 0.6, 160, 2.4],
-    [1180, 560, 0.42, 170, 2.8], [520, 760, 0.5, 120, 2.2]];
+    [1180, 560, 0.42, 170, 2.8], [520, 760, 0.5, 120, 2.2],
+    [-820, 180, 0.5, 170, 2.8], [-620, 380, 0.8, 160, 2.6], [-930, 470, 0.7, 150, 2.4],
+    [1520, 140, 1.0, 170, 3.0], [1720, 420, 0.7, 180, 2.8], [1980, 240, 0.9, 160, 2.6], [1880, 600, 0.5, 140, 2.4]];
   cracks.forEach((c, i) => drawCrack(g, c[0], c[1], c[2], c[3], c[4], 7000 + i * 37, 0));
 
   // 7) 细砂颗粒与矿物星点
-  kit.speckle(g, LEFT, 0, VIEW_W, 1000, { seed: 31, count: 3600, color: '#f7dbaa', alpha: 0.2, minR: 0.3, maxR: 1.5 });
-  kit.speckle(g, LEFT, 0, VIEW_W, 1000, { seed: 47, count: 2600, color: '#392111', alpha: 0.2, minR: 0.3, maxR: 1.3 });
-  kit.speckle(g, LEFT, 0, VIEW_W, 1000, { seed: 59, count: 900, color: '#a04a2d', alpha: 0.2, minR: 0.8, maxR: 2.6 });
+  kit.speckle(g, FAR_L, 0, FAR_W, 1000, { seed: 31, count: 6440, color: '#f7dbaa', alpha: 0.2, minR: 0.3, maxR: 1.5 });
+  kit.speckle(g, FAR_L, 0, FAR_W, 1000, { seed: 47, count: 4650, color: '#392111', alpha: 0.2, minR: 0.3, maxR: 1.3 });
+  kit.speckle(g, FAR_L, 0, FAR_W, 1000, { seed: 59, count: 1610, color: '#a04a2d', alpha: 0.2, minR: 0.8, maxR: 2.6 });
   // 矿物粉团簇
-  for (let i = 0; i < 90; i++) {
-    const rng = seededRandom(5000 + i); const cx = LEFT + rng() * VIEW_W, cy = rng() * 870;
+  for (let i = 0; i < 161; i++) {
+    const rng = seededRandom(5000 + i); const cx = FAR_L + rng() * FAR_W, cy = rng() * 870;
     g.fillStyle = rng() < 0.5 ? 'rgba(240,207,155,0.24)' : 'rgba(146,72,42,0.22)';
     for (let j = 0; j < 4 + Math.floor(rng() * 5); j++) { g.beginPath(); g.arc(cx + (rng() - 0.5) * 34, cy + (rng() - 0.5) * 24, 0.8 + rng() * 1.6, 0, TAU); g.fill(); }
   }
@@ -280,11 +287,39 @@ function buildSaharaBase(g) {
   drawIbex(g, -116, 412, 1.08, '#552e1c', 0.36, 7);
   drawIbex(g, 1062, 432, 1.16, '#552e1c', 0.34, 13);
   drawIbex(g, 300, 330, 0.72, '#552e1c', 0.24, 19);
+  // 8b) 两侧出血区的岩刻：local 0.15/5.85 远端视差会把它们卷进画面
+  drawSunTotem(g, -560, 332, 44, '#562f1d', 0.28, 53);
+  drawSunTotem(g, 1548, 250, 46, '#5a2f1c', 0.27, 61);
+  drawSunTotem(g, 1860, 476, 36, '#5f3320', 0.23, 67);
+  drawSunTotem(g, -840, 214, 38, '#5f3320', 0.24, 71);
+  drawHand(g, -476, 178, 0.92, 0.2, 'rgba(244,217,172,0.6)', 0.5, true);
+  drawHand(g, -640, 562, 0.84, -0.3, 'rgba(151,72,42,0.9)', 0.5, false);
+  drawHand(g, 1502, 540, 0.95, 0.15, 'rgba(244,217,172,0.62)', 0.5, false);
+  drawHand(g, 1650, 330, 0.86, -0.2, 'rgba(145,70,40,0.9)', 0.46, true);
+  drawHand(g, 1930, 196, 0.9, 0.3, 'rgba(244,217,172,0.58)', 0.46, false);
+  drawIbex(g, -648, 404, 1.12, '#552e1c', 0.34, 43);
+  drawIbex(g, 1574, 434, 1.16, '#552e1c', 0.34, 47);
+  drawIbex(g, 1826, 580, 1.0, '#552e1c', 0.3, 51);
+  drawIbex(g, -880, 430, 0.96, '#552e1c', 0.3, 57);
+  for (const sp of [[-730, 300, 24, 59], [1680, 150, 24, 63]]) {
+    g.save(); g.strokeStyle = '#4f2b1a'; g.globalAlpha *= 0.34; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath();
+    for (let u = 0; u <= 3.4; u += 0.1) { const rr = 3 + u * 6.4, a = u * TAU * 0.86; const x = sp[0] + Math.cos(a) * rr, y = sp[1] + Math.sin(a) * rr; if (u === 0) g.moveTo(x, y); else g.lineTo(x, y); }
+    g.stroke(); g.restore();
+  }
 
-  // 9) 路面：赤褐岩层与矿粉路径
+  g.restore();
+}
+
+// 中景路面单独缓存：保持 1.0× 世界坐标，不被远景视差平移。
+function buildSaharaRoadLayer(g) {
+  g.save(); g.translate(OX, 0);
   buildSaharaRoad(g);
+  g.restore();
+}
 
-  // 10) 暗角（轻微，保留纸张/岩石边缘层次）
+// 暗角放在屏幕空间，避免随远景/中景滚动时中心偏移。
+function buildSaharaVignette(g) {
+  g.save(); g.translate(OX, 0);
   const vg = g.createRadialGradient(VIEW_W * 0.5, 470, 380, VIEW_W * 0.5, 500, 1050);
   vg.addColorStop(0, 'rgba(50,25,12,0)'); vg.addColorStop(0.72, 'rgba(50,25,12,0.08)'); vg.addColorStop(1, 'rgba(40,19,9,0.34)');
   g.fillStyle = vg; g.fillRect(LEFT, 0, VIEW_W, 1000);
@@ -904,9 +939,18 @@ export default {
   render(ctx, t, env) {
     ctx.save();
     const local = env && typeof env.local === 'number' ? env.local : t - 5;
-    const base = kit.getCached(BG_KEY, 1778, 1000, buildSaharaBase);
-    ctx.drawImage(base, LEFT, 0, VIEW_W, 1000);
-    // cached 画布以 1778 宽制作，绘制回 1777.78 宽时坐标略缩放，动态层与骨架使用逻辑坐标。
+    const dx = env && Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    const far = kit.getCached(BG_KEY, FAR_W, 1000, buildSaharaFar);
+    const road = kit.getCached(ROAD_KEY, 1778, 1000, buildSaharaRoadLayer);
+    const vig = kit.getCached(VIG_KEY, 1778, 1000, buildSaharaVignette);
+    // 远景岩壁（太阳图腾/手印/野山羊/岩壁阴影与裂隙）：屏幕速度 ≈ 0.38 × SCROLL_SPEED。
+    ctx.save();
+    ctx.translate(-dx * (1 - PARALLAX), 0);
+    ctx.drawImage(far, FAR_L, 0, FAR_W, 1000);
+    ctx.restore();
+    // 路面与人群保持 1.0× 世界坐标。
+    ctx.drawImage(road, LEFT, 0, VIEW_W, 1000);
+    ctx.save(); ctx.translate(-dx, 0); ctx.drawImage(vig, LEFT, 0, VIEW_W, 1000); ctx.restore();
     const pose = computePose(t);
     drawHerd(ctx, t, local, pose);
     drawSaharaFx(ctx, pose, t, local);

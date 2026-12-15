@@ -17,6 +17,9 @@ const { getCached, drawText, withAlpha, traceSmooth, roundRectPath, linearGradie
 
 const LEFT = -3500 / 9;
 const WIDTH = 16000 / 9;
+// 远景（棉布幕/光晕/Gunungan）视差 0.42×，横向出血 ±600
+const FAR_F = 0.42, FAR_PAD = 600;
+const FAR_LEFT = LEFT - FAR_PAD, FAR_W = WIDTH + FAR_PAD * 2, FAR_RIGHT = FAR_LEFT + FAR_W;
 const INK = '#251206';
 const INK2 = '#3a1e0c';
 const GOLD = '#e8b562';
@@ -56,21 +59,33 @@ function bezTan(p0, p1, p2, u) {
 
 // ---------------------------------------------------------------- 棉布幕布（缓存）
 function getCloth() {
-  return getCached('s10_cloth_v4', 1778, 1000, (g, w, h) => {
-    g.fillStyle = '#e9c07d'; g.fillRect(0, 0, w, h);
-    // 油灯中心的暖光与四周暗角
-    const bg = g.createRadialGradient(510, 470, 30, 510, 470, 1120);
+  return getCached('s10_cloth_v5_far', FAR_W, 1000, (g, w, h) => {
+    g.save(); g.translate(-FAR_LEFT, 0); // 以逻辑坐标作画，铺满 ±600 出血
+    g.fillStyle = '#e9c07d'; g.fillRect(FAR_LEFT, 0, FAR_W, h);
+    // 油灯中心的暖光与四周暗角（灯芯位置保持原构图 LEFT+510）
+    const lx = LEFT + 510, ly = 470;
+    const bg = g.createRadialGradient(lx, ly, 30, lx, ly, 1120);
     bg.addColorStop(0, '#fff6d8'); bg.addColorStop(0.18, '#ffedbe'); bg.addColorStop(0.38, '#ffe0a1');
     bg.addColorStop(0.58, '#efc27c'); bg.addColorStop(0.78, '#c18f52'); bg.addColorStop(0.92, '#8b5a2d'); bg.addColorStop(1, '#5c3618');
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = bg; g.fillRect(FAR_LEFT, 0, FAR_W, h);
     // 灯芯热斑与油灯不匀的明暗层次
     const r = seededRandom(1800);
     for (let i = 0; i < 16; i++) {
-      const x = 140 + r() * 1500, y = 120 + r() * 760;
+      const x = LEFT + 140 + r() * 1500, y = 120 + r() * 760;
       const rad = 130 + r() * 240;
       const gr = g.createRadialGradient(x, y, 0, x, y, rad);
       const warm = r() > 0.4;
       gr.addColorStop(0, warm ? 'rgba(255,244,205,0.20)' : 'rgba(122,70,26,0.13)');
+      gr.addColorStop(1, 'rgba(255,240,200,0)');
+      g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+    // 两侧出血区的灯斑（确定性补画）
+    for (let i = 0; i < 22; i++) {
+      const x = FAR_LEFT + 40 + r() * (FAR_W - 80), y = 100 + r() * 800;
+      const rad = 150 + r() * 260;
+      if (x > LEFT + 20 && x < LEFT + WIDTH + 20) continue;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+      gr.addColorStop(0, r() > 0.5 ? 'rgba(255,244,205,0.10)' : 'rgba(122,70,26,0.10)');
       gr.addColorStop(1, 'rgba(255,240,200,0)');
       g.fillStyle = gr; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
@@ -80,23 +95,23 @@ function getCloth() {
     for (let y = 0; y < h; y += 3) {
       const a = 0.018 + 0.035 * r();
       g.strokeStyle = 'rgba(96,58,20,' + a.toFixed(3) + ')';
-      g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke();
+      g.beginPath(); g.moveTo(FAR_LEFT, y + 0.5); g.lineTo(FAR_LEFT + FAR_W, y + 0.5); g.stroke();
     }
-    for (let x = 0; x < w; x += 3.2) {
+    for (let x = FAR_LEFT; x < FAR_RIGHT; x += 3.2) {
       const a = 0.012 + 0.028 * r();
       g.strokeStyle = 'rgba(96,58,20,' + a.toFixed(3) + ')';
       g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke();
     }
-    for (let i = 0; i < 2600; i++) {
-      const x = r() * w, y = r() * h, len = 6 + r() * 32;
+    for (let i = 0; i < 4500; i++) {
+      const x = FAR_LEFT + r() * FAR_W, y = r() * h, len = 6 + r() * 32;
       const light = r() > 0.5;
       g.strokeStyle = light ? 'rgba(255,248,225,' + (0.05 + r() * 0.08).toFixed(3) + ')' : 'rgba(90,52,18,' + (0.04 + r() * 0.07).toFixed(3) + ')';
       g.lineWidth = 0.7 + r() * 1.1;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 4, y + len * (0.6 + r() * 0.8)); g.stroke();
     }
     // 布的垂坠褶痕：柔和的亮暗带
-    for (let i = 0; i < 7; i++) {
-      const fx = 80 + i * 250 + r() * 60;
+    for (let i = 0; i < 13; i++) {
+      const fx = FAR_LEFT + 80 + i * ((FAR_W - 160) / 12) + r() * 60;
       const fg = g.createLinearGradient(fx - 46, 0, fx + 46, 0);
       fg.addColorStop(0, 'rgba(72,38,10,0)');
       fg.addColorStop(0.42, 'rgba(72,38,10,0.06)');
@@ -109,17 +124,18 @@ function getCloth() {
       g.lineTo(fx + 40, 1000); g.bezierCurveTo(fx + 30, 660, fx + 40, 300, fx + 52, 0); g.closePath(); g.fill();
     }
     // 细小的棉籽壳斑点
-    for (let i = 0; i < 520; i++) {
-      const x = r() * w, y = r() * h;
+    for (let i = 0; i < 900; i++) {
+      const x = FAR_LEFT + r() * FAR_W, y = r() * h;
       g.fillStyle = r() > 0.35 ? 'rgba(103,62,24,' + (0.08 + r() * 0.14).toFixed(3) + ')' : 'rgba(255,246,220,' + (0.1 + r() * 0.22).toFixed(3) + ')';
       g.beginPath(); g.arc(x, y, 0.6 + r() * 1.6, 0, TAU); g.fill();
     }
     g.restore();
     // 四周暖褐暗角
-    const vg = g.createRadialGradient(505, 470, 330, 505, 470, 1120);
+    const vg = g.createRadialGradient(lx - 5, ly, 330, lx - 5, ly, 1120);
     vg.addColorStop(0, 'rgba(26,10,2,0)'); vg.addColorStop(0.55, 'rgba(26,10,2,0.12)');
     vg.addColorStop(0.8, 'rgba(20,8,1,0.42)'); vg.addColorStop(1, 'rgba(12,5,0,0.78)');
-    g.fillStyle = vg; g.fillRect(0, 0, w, h);
+    g.fillStyle = vg; g.fillRect(FAR_LEFT, 0, FAR_W, h);
+    g.restore();
   });
 }
 
@@ -1081,14 +1097,15 @@ export default {
     const lq = tq - env.seg.start;
     const pose = computePose(tq);
     const ox = Number.isFinite(env.scrollDx) ? -env.scrollDx : 0; // 皮影操纵杆与插座随鹈鹕居中所需的世界层补偿
+    const dx = Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
     const cloth = getCloth();
     const gun = getGunungan();
     ctx.save();
     ctx.lineJoin = 'round';
-    // 1) 棉布幕布（铺满全部出血区）
-    ctx.drawImage(cloth, LEFT, 0, WIDTH, 1000);
-
-    // 2) 远景：幕后光晕 + Gunungan 生命之树
+    // 1) 远景：棉布幕 + 幕后光晕 + Gunungan 生命之树（独立视差 0.42×，横向出血 ±600）
+    ctx.save();
+    ctx.translate(-dx * (1 - FAR_F), 0);
+    ctx.drawImage(cloth, FAR_LEFT, 0, FAR_W, 1000);
     const halo = ctx.createRadialGradient(500, 470, 60, 500, 470, 430);
     halo.addColorStop(0, 'rgba(255,232,170,0.30)'); halo.addColorStop(0.55, 'rgba(255,210,130,0.10)'); halo.addColorStop(1, 'rgba(255,200,110,0)');
     ctx.fillStyle = halo; ctx.fillRect(120, 100, 760, 760);
@@ -1096,8 +1113,9 @@ export default {
     ctx.globalAlpha = 0.86;
     ctx.drawImage(gun, 500 - GUN_CX, 82);
     ctx.restore();
+    ctx.restore();
 
-    // 3) 中景：两侧悬垂的皮影配角（随量化时间轻摆）
+    // 3) 中景：两侧悬垂的皮影配角（随量化时间轻摆，1.0× 世界坐标）
     const swayA = 0.014 * Math.sin(lq * Math.PI * 2 / 2.2 + 0.3);
     const swayB = 0.012 * Math.sin(lq * Math.PI * 2 / 2.0 + 1.7);
     const swayC = 0.016 * Math.sin(lq * Math.PI * 2 / 2.4 + 2.4);

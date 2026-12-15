@@ -15,6 +15,9 @@ import { CUES, ERAS } from '../beat/timeline.js';
 const { seededRandom, traceSmooth, withAlpha, TAU, clamp, lerp, smoothstep, window01, drawText } = kit;
 
 const LEFT = -3500 / 9, RIGHT = 12500 / 9, VIEW_W = RIGHT - LEFT, OX = -LEFT;
+// 远景宽幅出血（覆盖卷轴边界进出场时的极端偏移）。
+const FAR_L = -1030, FAR_R = 2150, FAR_W = FAR_R - FAR_L;
+const PARALLAX = 0.38; // 远景屏幕速度 ≈ 0.38 × SCROLL_SPEED
 const START = ERAS[1].start, FREEZE_T = CUES.egyptFreeze;   // 13.0
 const L_FREEZE = FREEZE_T - START;                          // 2.0
 const L_HOLD_END = 3.2, L_RESTORED = 4.4;
@@ -153,7 +156,9 @@ function drawGlyph(g, type, x, y, s, col) {
 }
 
 // ---------------------------------------------------------------- cached wall base
-const BG_KEY = 's02_egypt_wall_v7';
+const FAR_KEY = 's02_egypt_far_v8';    // 远景：墙面底纹 + 红色打格 + 柱廊 / 额枋 / 翼日轮
+const MID_KEY = 's02_egypt_mid_v8';    // 中景：莲花彩带 / 王名圈 / 象形文字柱 / 侍者 / 石阶
+const VIG_KEY = 's02_egypt_vignette_v8';
 const GLYPH_TYPES = ['ankh', 'eye', 'bird', 'reed', 'sun', 'water', 'loaf', 'arm', 'basket', 'cobra', 'feather', 'scarab', 'djed', 'lotus', 'owl', 'mouth', 'hand', 'viper'];
 const GLYPH_COLS = [E.lapis, E.lapisLt, E.terra, E.gold, E.turq, E.goldDk, E.lapis];
 
@@ -278,19 +283,19 @@ function drawTempleColumn(g, cx, top, bottom, halfW, alpha, faded) {
 function drawArchitrave(g) {
   const y = 190, h = 54;
   g.save();
-  g.fillStyle = '#d8b06c'; g.fillRect(LEFT, y, VIEW_W, h);
-  g.fillStyle = E.ink; g.fillRect(LEFT, y, VIEW_W, 3.4);
-  g.fillStyle = E.lapis; g.fillRect(LEFT, y + 3.4, VIEW_W, 7);
-  g.fillStyle = E.gold; g.fillRect(LEFT, y + 10.4, VIEW_W, 4.6);
-  g.fillStyle = E.ink; g.fillRect(LEFT, y + 15, VIEW_W, 2.4);
-  for (let x = LEFT, i = 0; x < RIGHT; x += 34, i++) {
+  g.fillStyle = '#d8b06c'; g.fillRect(FAR_L, y, FAR_W, h);
+  g.fillStyle = E.ink; g.fillRect(FAR_L, y, FAR_W, 3.4);
+  g.fillStyle = E.lapis; g.fillRect(FAR_L, y + 3.4, FAR_W, 7);
+  g.fillStyle = E.gold; g.fillRect(FAR_L, y + 10.4, FAR_W, 4.6);
+  g.fillStyle = E.ink; g.fillRect(FAR_L, y + 15, FAR_W, 2.4);
+  for (let x = FAR_L, i = 0; x < FAR_R; x += 34, i++) {
     g.fillStyle = i % 2 ? 'rgba(182,85,47,0.78)' : 'rgba(30,77,143,0.76)';
     g.fillRect(x + 4, y + 19, 26, 24);
     g.fillStyle = 'rgba(244,231,198,0.85)'; g.fillRect(x + 12, y + 23, 10, 16);
     g.strokeStyle = 'rgba(29,21,14,0.7)'; g.lineWidth = 1.6; g.strokeRect(x + 4, y + 19, 26, 24); g.strokeRect(x + 12, y + 23, 10, 16);
   }
-  g.fillStyle = E.gold; g.fillRect(LEFT, y + 45, VIEW_W, 5);
-  g.fillStyle = E.ink; g.fillRect(LEFT, y + 50, VIEW_W, 4);
+  g.fillStyle = E.gold; g.fillRect(FAR_L, y + 45, FAR_W, 5);
+  g.fillStyle = E.ink; g.fillRect(FAR_L, y + 50, FAR_W, 4);
   g.restore();
 }
 
@@ -299,7 +304,7 @@ function drawRedDrafts(g) {
   g.save();
   const rng = seededRandom(606);
   g.strokeStyle = 'rgba(170,56,36,1)'; g.lineWidth = 1.15;
-  for (let x = LEFT + 22; x < RIGHT; x += 54) {
+  for (let x = FAR_L + 22; x < FAR_R; x += 54) {
     let y = 58;
     while (y < 826) {
       const len = 24 + rng() * 86;
@@ -309,11 +314,11 @@ function drawRedDrafts(g) {
     }
   }
   for (let y = 78; y < 826; y += 54) {
-    let x = LEFT + 6;
-    while (x < RIGHT - 8) {
+    let x = FAR_L + 6;
+    while (x < FAR_R - 8) {
       const len = 30 + rng() * 110;
       g.globalAlpha = 0.06 + rng() * 0.075;
-      g.beginPath(); g.moveTo(x, y + (rng() - 0.5) * 1.4); g.lineTo(Math.min(RIGHT - 4, x + len), y + (rng() - 0.5) * 1.4); g.stroke();
+      g.beginPath(); g.moveTo(x, y + (rng() - 0.5) * 1.4); g.lineTo(Math.min(FAR_R - 4, x + len), y + (rng() - 0.5) * 1.4); g.stroke();
       x += len + 10 + rng() * 40;
     }
   }
@@ -471,12 +476,12 @@ function drawEgyptFloor(g) {
   g.restore();
 }
 
-function buildEgyptBase(g) {
-  g.save(); g.translate(OX, 0);
-  // 1) 石灰 / 莎草纸墙底
+function buildEgyptFar(g) {
+  g.save(); g.translate(-FAR_L, 0);
+  // 1) 石灰 / 莎草纸墙底（远景宽幅缓存，慢速视差）
   const bg = g.createLinearGradient(0, 0, 40, 1000);
   bg.addColorStop(0, '#e4c383'); bg.addColorStop(0.45, '#dab56d'); bg.addColorStop(1, '#cda25b');
-  g.fillStyle = bg; g.fillRect(LEFT, 0, VIEW_W, 1000);
+  g.fillStyle = bg; g.fillRect(FAR_L, 0, FAR_W, 1000);
   // mottled lime-plaster patches
   const nw = 300, nh = 169, sm = kit.makeCanvas(nw, nh), sc = sm.getContext('2d'), id = sc.createImageData(nw, nh);
   const A = [235, 207, 150], B = [202, 165, 104], Cc = [245, 222, 172], D = [213, 170, 120];
@@ -490,20 +495,20 @@ function buildEgyptBase(g) {
     const k = (j * nw + i) * 4; id.data[k] = r; id.data[k + 1] = gg; id.data[k + 2] = b; id.data[k + 3] = 255;
   }
   sc.putImageData(id, 0, 0);
-  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.72; g.drawImage(sm, LEFT, 0, VIEW_W, 1000); g.restore();
+  g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalAlpha = 0.72; g.drawImage(sm, FAR_L, 0, FAR_W, 1000); g.restore();
   // 2) 纸纤维、横向莎草条与浅色水渍
   const rng = seededRandom(454);
-  for (let i = 0; i < 34; i++) { const y = 48 + i * 28 + (rng() - 0.5) * 10; g.strokeStyle = i % 3 === 0 ? 'rgba(250,230,186,0.20)' : 'rgba(120,84,42,0.10)'; g.lineWidth = 1 + rng() * 1.3; g.beginPath(); g.moveTo(LEFT, y); for (let x = LEFT; x <= RIGHT; x += 120) g.lineTo(x, y + (rng() - 0.5) * 5); g.stroke(); }
+  for (let i = 0; i < 34; i++) { const y = 48 + i * 28 + (rng() - 0.5) * 10; g.strokeStyle = i % 3 === 0 ? 'rgba(250,230,186,0.20)' : 'rgba(120,84,42,0.10)'; g.lineWidth = 1 + rng() * 1.3; g.beginPath(); g.moveTo(FAR_L, y); for (let x = FAR_L; x <= FAR_R; x += 120) g.lineTo(x, y + (rng() - 0.5) * 5); g.stroke(); }
   g.save(); g.lineCap = 'round';
-  for (let i = 0; i < 1300; i++) {
-    const fx = LEFT + rng() * VIEW_W, fy = 46 + rng() * 900, len = 6 + rng() * 32, ang = (rng() - 0.5) * 0.35 + (rng() < 0.2 ? Math.PI / 2 : 0);
+  for (let i = 0; i < 2320; i++) {
+    const fx = FAR_L + rng() * FAR_W, fy = 46 + rng() * 900, len = 6 + rng() * 32, ang = (rng() - 0.5) * 0.35 + (rng() < 0.2 ? Math.PI / 2 : 0);
     g.strokeStyle = rng() < 0.5 ? 'rgba(104,70,34,' + (0.04 + rng() * 0.08) + ')' : 'rgba(252,235,196,' + (0.06 + rng() * 0.1) + ')';
     g.lineWidth = 0.5 + rng() * 1.1; g.beginPath(); g.moveTo(fx, fy); g.quadraticCurveTo(fx + Math.cos(ang) * len * 0.5, fy + Math.sin(ang) * len * 0.5 + (rng() - 0.5) * 4, fx + Math.cos(ang) * len, fy + Math.sin(ang) * len); g.stroke();
   }
   g.restore();
   // stains
-  for (let i = 0; i < 14; i++) {
-    const x = LEFT + rng() * VIEW_W, y = 60 + rng() * 760, rx = 60 + rng() * 150, ry = 26 + rng() * 70;
+  for (let i = 0; i < 25; i++) {
+    const x = FAR_L + rng() * FAR_W, y = 60 + rng() * 760, rx = 60 + rng() * 150, ry = 26 + rng() * 70;
     g.save(); g.translate(x, y); g.scale(rx, ry);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1);
     gr.addColorStop(0, i % 3 === 0 ? 'rgba(250,230,184,0.22)' : 'rgba(125,84,38,0.14)'); gr.addColorStop(0.7, i % 3 === 0 ? 'rgba(250,230,184,0.1)' : 'rgba(125,84,38,0.06)'); gr.addColorStop(1, 'rgba(125,84,38,0)');
@@ -519,33 +524,57 @@ function buildEgyptBase(g) {
     }
     tg.putImageData(im, 0, 0);
   });
-  g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.42; g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(LEFT, 0, VIEW_W, 1000); g.restore();
-  // 3) 红色打格底稿
+  g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = 0.42; g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(FAR_L, 0, FAR_W, 1000); g.restore();
+  // 3) 红色打格底稿（墙面底稿，随远景层）
   drawRedDrafts(g);
 
   // 4) stars in the sky strip
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 40; i++) {
     const r2 = seededRandom(800 + i);
-    const x = LEFT + r2() * VIEW_W, y = 44 + r2() * 136;
+    const x = FAR_L + r2() * FAR_W, y = 44 + r2() * 136;
     if (x > 10 && x < 510) continue; if (y > 42 && y < 172 && x > 720 && x < 1040) continue;
     star4(g, x, y, 3.2 + r2() * 2.4, i % 2 ? 'rgba(30,77,143,0.55)' : 'rgba(169,116,42,0.6)', r2() * 2);
   }
-  // 5) 远景：神庙柱廊、额枋与金色翼日轮
+  // 5) 远景：神庙柱廊、额枋与金色翼日轮（含两侧出血区的延续柱列）
   drawArchitrave(g);
+  drawTempleColumn(g, -944, 244, 822, 22, 0.86, false);
+  drawTempleColumn(g, -778, 244, 822, 20, 0.84, false);
+  drawTempleColumn(g, -612, 244, 822, 22, 0.9, false);
+  drawTempleColumn(g, -456, 244, 822, 21, 0.88, false);
   drawTempleColumn(g, -300, 244, 822, 22, 0.9, false);
   drawTempleColumn(g, -150, 244, 822, 22, 0.9, false);
   drawTempleColumn(g, 70, 244, 822, 20, 0.9, false);
   drawTempleColumn(g, 508, 244, 822, 17, 0.34, true);
   drawTempleColumn(g, 1002, 244, 822, 20, 0.86, false);
   drawTempleColumn(g, 1290, 244, 822, 22, 0.9, false);
+  drawTempleColumn(g, 1452, 244, 822, 20, 0.86, false);
+  drawTempleColumn(g, 1622, 244, 822, 22, 0.9, false);
+  drawTempleColumn(g, 1784, 244, 822, 21, 0.88, false);
+  drawTempleColumn(g, 1952, 244, 822, 22, 0.86, false);
+  drawTempleColumn(g, 2092, 244, 822, 20, 0.82, false);
   drawWingedSun(g, 770, 158);
-  drawRoyalCartouche(g, 1110, 62, 128, 226);
+  g.save(); g.translate(-640, 158); g.scale(0.82, 0.82); drawWingedSun(g, 0, 0); g.restore();
+  g.save(); g.translate(1880, 158); g.scale(0.82, 0.82); drawWingedSun(g, 0, 0); g.restore();
 
-  // 6) 顶部 / 底部莲花彩带
+  // 6) 旧墙裂纹
+  g.save();
+  for (const c of [[-350, 60, 0.6, 130], [1180, 60, 0.9, 170], [300, 300, 1.6, 120], [-60, 480, 1.9, 150], [860, 100, 2.2, 90], [1350, 400, 1.4, 130], [-860, 110, 0.8, 150], [1580, 80, 1.1, 160], [1900, 300, 0.6, 140], [-620, 420, 1.4, 120]]) {
+    g.strokeStyle = 'rgba(96,62,28,0.26)'; g.lineWidth = 1.7; g.lineCap = 'round'; g.beginPath(); let xx = c[0], yy = c[1], aa = c[2]; g.moveTo(xx, yy);
+    for (let i = 0; i < 9; i++) { aa += Math.sin(i * 2.3 + c[3]) * 0.5; xx += Math.cos(aa) * c[3] / 9; yy += Math.sin(aa) * c[3] / 9; g.lineTo(xx, yy); }
+    g.stroke();
+  }
+  g.restore();
+  g.restore();
+}
+
+// 中景叠层：边框彩带、王名圈、象形文字柱、侍者与石阶地面保持 1.0× 世界坐标。
+function buildEgyptMid(g) {
+  g.save(); g.translate(OX, 0);
+  // 顶部 / 底部莲花彩带
   drawLotusBand(g, 0);
   g.save(); g.translate(0, 1000); g.scale(1, -1); drawLotusBand(g, 0); g.restore();
-
-  // 7) 竖排象形文字柱
+  drawRoyalCartouche(g, 1110, 62, 128, 226);
+  // 竖排象形文字柱
   const HIER = [
     [-372, 112, 13, 11], [-320, 142, 12, 12], [-268, 112, 13, 13],
     [22, 252, 11, 14],
@@ -553,26 +582,17 @@ function buildEgyptBase(g) {
     [1322, 96, 14, 18],
   ];
   for (const c of HIER) drawHieroglyphColumn(g, c[0], c[1], c[2], c[3], 40);
-
-  // 8) 侧身侍者
+  // 侧身侍者
   drawAttendant(g, -150, 818, 1.02, 1, 'fan', true, 21);
   drawAttendant(g, -62, 818, 0.84, 1, 'tray', false, 22);
   drawAttendant(g, 150, 820, 1.04, 1, 'fan', false, 23);
   drawAttendant(g, 1004, 820, 1.0, -1, 'tray', true, 24);
   drawAttendant(g, 1140, 820, 0.9, -1, 'jar', false, 25);
   drawAttendant(g, 1270, 820, 1.02, -1, 'staff', true, 26);
-
-  // 9) 地面：平直赭黄石阶
+  // 地面：平直赭黄石阶
   drawEgyptFloor(g);
-
-  // 10) 旧墙裂纹 & 石膏剥落
+  // 石膏剥落露砖（保留在原位置，1.0×）
   g.save();
-  for (const c of [[-350, 60, 0.6, 130], [1180, 60, 0.9, 170], [300, 300, 1.6, 120], [-60, 480, 1.9, 150], [860, 100, 2.2, 90], [1350, 400, 1.4, 130]]) {
-    g.strokeStyle = 'rgba(96,62,28,0.26)'; g.lineWidth = 1.7; g.lineCap = 'round'; g.beginPath(); let xx = c[0], yy = c[1], aa = c[2]; g.moveTo(xx, yy);
-    for (let i = 0; i < 9; i++) { aa += Math.sin(i * 2.3 + c[3]) * 0.5; xx += Math.cos(aa) * c[3] / 9; yy += Math.sin(aa) * c[3] / 9; g.lineTo(xx, yy); }
-    g.stroke();
-  }
-  // exposed mud-brick plaster losses (rounded chipped patches with brick courses)
   for (const patch of [[1356, 94, 62, 42, 1], [LEFT + 24, 902, 52, 38, 2]]) {
     const px = patch[0], py = patch[1], rx = patch[2], ry = patch[3], sd = patch[4];
     const pts = kit.blobPoints(px, py, rx, ry, 5000 + sd * 31, { points: 16, wobble: 0.22 });
@@ -580,7 +600,6 @@ function buildEgyptBase(g) {
     g.beginPath(); traceSmooth(g, pts, true, 0.5);
     g.fillStyle = 'rgba(124,88,52,0.92)'; g.fill();
     g.clip();
-    // mud bricks
     g.fillStyle = 'rgba(172,127,80,0.72)';
     for (let r = 0; r < 6; r++) for (let c = -4; c <= 4; c++) {
       const bx = px + c * 30 + (r % 2 ? 15 : 0) + sd * 3, by = py - ry - 6 + r * 19;
@@ -594,8 +613,12 @@ function buildEgyptBase(g) {
     g.save(); g.beginPath(); traceSmooth(g, pts, true, 0.5); g.strokeStyle = 'rgba(74,46,24,0.5)'; g.lineWidth = 1.8; g.lineJoin = 'round'; g.stroke(); g.restore();
   }
   g.restore();
+  g.restore();
+}
 
-  // 11) 暗角
+// 屏幕空间暗角，不随任何图层漂移。
+function buildEgyptVignette(g) {
+  g.save(); g.translate(OX, 0);
   const vg = g.createRadialGradient(VIEW_W * 0.5, 470, 430, VIEW_W * 0.5, 500, 1080);
   vg.addColorStop(0, 'rgba(70,38,10,0)'); vg.addColorStop(0.75, 'rgba(70,38,10,0.07)'); vg.addColorStop(1, 'rgba(55,28,8,0.28)');
   g.fillStyle = vg; g.fillRect(LEFT, 0, VIEW_W, 1000);
@@ -664,7 +687,7 @@ function drawHieroglyphColumn(g, cx, top, count, seed, width) {
   g.restore();
 }
 
-// --- the column / draft code above is hoisted function declarations; buildEgyptBase references functions declared later, which is fine in JS.
+// --- the column / draft code above is hoisted function declarations; buildEgyptFar / buildEgyptMid reference functions declared later, which is fine in JS.
 
 // ---------------------------------------------------------------- freezed time mapping
 function egyptEffTime(t, local) {
@@ -1116,8 +1139,18 @@ export default {
   render(ctx, t, env) {
     ctx.save();
     const local = env && typeof env.local === 'number' ? env.local : t - START;
-    const base = kit.getCached(BG_KEY, 1778, 1000, buildEgyptBase);
-    ctx.drawImage(base, LEFT, 0, VIEW_W, 1000);
+    const dx = env && Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
+    const far = kit.getCached(FAR_KEY, FAR_W, 1000, buildEgyptFar);
+    const mid = kit.getCached(MID_KEY, 1778, 1000, buildEgyptMid);
+    const vig = kit.getCached(VIG_KEY, 1778, 1000, buildEgyptVignette);
+    // 远景神庙柱廊 / 金色翼日轮：慢速视差。
+    ctx.save();
+    ctx.translate(-dx * (1 - PARALLAX), 0);
+    ctx.drawImage(far, FAR_L, 0, FAR_W, 1000);
+    ctx.restore();
+    // 中景题字、侍者、彩带边框与石阶地面保持 1.0× 世界坐标。
+    ctx.drawImage(mid, LEFT, 0, VIEW_W, 1000);
+    ctx.save(); ctx.translate(-dx, 0); ctx.drawImage(vig, LEFT, 0, VIEW_W, 1000); ctx.restore();
     const effT = egyptEffTime(t, local);
     const pose = computePose(effT);
     const amt = freezeAmount(local);

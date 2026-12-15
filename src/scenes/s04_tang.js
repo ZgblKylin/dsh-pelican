@@ -6,13 +6,17 @@
 import * as ink from "../kit/ink.js";
 import {
   drawText, withAlpha, traceSmooth, seededRandom, clamp, lerp, smoothstep,
-  window01, easeOutCubic, easeOutBack, pulse, TAU,
+  window01, easeOutCubic, easeOutBack, pulse, TAU, getCached,
 } from "../kit/index.js";
 import {
   computePose, spokeSegments, bodyPath, wingPath, tailPath, headPath, pouchPath,
   upperBillPath, lowerBillPath, featherPath,
 } from "../rig/index.js";
-import { layer, drawLayer, dense, ribbon, ribbonEdges, inkCurl, spiralPts, VIEW_L, VIEW_R, VIEW_W } from "./s04_tang_kit.js";
+import { dense, ribbon, ribbonEdges, inkCurl, spiralPts, VIEW_L, VIEW_R, VIEW_W } from "./s04_tang_kit.js";
+
+// 远景宽幅出血（覆盖卷轴边界进出场时的极端偏移）。
+const FAR_L = -1030, FAR_R = 2150, FAR_W = FAR_R - FAR_L;
+const PARALLAX = 0.38; // 远景屏幕速度 ≈ 0.38 × SCROLL_SPEED
 
 const INK = "#2a2017";
 const INK_MID = "#4d3c2a";
@@ -230,11 +234,12 @@ function drawTangWillow(g, x0, y0, h, lean, seed, opts = {}) {
 }
 
 function drawTangFarMountains(g) {
-  const range = [[VIEW_L, 478], [-342, 438], [-262, 452], [-190, 408], [-118, 432], [-40, 398], [32, 420], [104, 406], [192, 436], [272, 426], [360, 444], [452, 452], [562, 446], [662, 458], [762, 436], [852, 448], [952, 424], [1042, 398], [1112, 416], [1192, 378], [1272, 404], [1332, 394], [VIEW_R, 416]];
+  // 远山主脊：原 1778 宽山形保留，两侧按同笔意延续到宽幅远景边缘。
+  const range = [[FAR_L, 448], [-960, 430], [-880, 446], [-800, 412], [-720, 434], [-640, 400], [-570, 424], [-490, 432], [-430, 462], [VIEW_L, 478], [-342, 438], [-262, 452], [-190, 408], [-118, 432], [-40, 398], [32, 420], [104, 406], [192, 436], [272, 426], [360, 444], [452, 452], [562, 446], [662, 458], [762, 436], [852, 448], [952, 424], [1042, 398], [1112, 416], [1192, 378], [1272, 404], [1332, 394], [VIEW_R, 416], [1440, 430], [1520, 398], [1600, 420], [1680, 386], [1760, 410], [1850, 392], [1930, 424], [2010, 406], [2090, 428], [FAR_R, 414]];
   g.save();
   g.beginPath(); g.moveTo(range[0][0], range[0][1]);
   for (let i = 1; i < range.length; i++) g.lineTo(range[i][0], range[i][1]);
-  g.lineTo(VIEW_R, 680); g.lineTo(VIEW_L, 680); g.closePath();
+  g.lineTo(FAR_R, 680); g.lineTo(FAR_L, 680); g.closePath();
   const gr = g.createLinearGradient(0, 378, 0, 640);
   gr.addColorStop(0, "rgba(122,106,82,0.30)");
   gr.addColorStop(0.55, "rgba(138,121,94,0.16)");
@@ -243,11 +248,11 @@ function drawTangFarMountains(g) {
   g.restore();
   ink.inkStroke(g, range, { color: "#7c6a50", width: 2.6, alpha: 0.30, seed: 88, wobble: 1.2, taper: false, step: 8, passes: 1 });
   // 稍近的土坡
-  const near = [[VIEW_L, 548], [-300, 512], [-220, 526], [-130, 488], [-40, 508], [60, 494], [170, 516], [290, 504], [420, 530], [560, 522], [700, 540], [820, 520], [940, 504], [1060, 524], [1180, 496], [1290, 514], [VIEW_R, 500]];
+  const near = [[FAR_L, 540], [-940, 524], [-860, 538], [-780, 506], [-700, 524], [-620, 500], [-540, 520], [-460, 506], [VIEW_L, 548], [-300, 512], [-220, 526], [-130, 488], [-40, 508], [60, 494], [170, 516], [290, 504], [420, 530], [560, 522], [700, 540], [820, 520], [940, 504], [1060, 524], [1180, 496], [1290, 514], [VIEW_R, 500], [1450, 514], [1530, 498], [1620, 518], [1700, 500], [1800, 522], [1880, 506], [1980, 524], [2060, 500], [FAR_R, 518]];
   g.save();
   g.beginPath(); g.moveTo(near[0][0], near[0][1]);
   for (let i = 1; i < near.length; i++) g.lineTo(near[i][0], near[i][1]);
-  g.lineTo(VIEW_R, 700); g.lineTo(VIEW_L, 700); g.closePath();
+  g.lineTo(FAR_R, 700); g.lineTo(FAR_L, 700); g.closePath();
   const gr2 = g.createLinearGradient(0, 490, 0, 700);
   gr2.addColorStop(0, "rgba(120,104,80,0.22)");
   gr2.addColorStop(0.5, "rgba(140,122,95,0.12)");
@@ -267,20 +272,40 @@ function drawTangCrane(g, x, y, s, rot, alpha) {
   g.restore();
 }
 
-function drawTangBg(g) {
+function drawTangPineRow(g, x0, n) {
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * 48 + (i % 3) * 10;
+    const y = 560 + (i % 4) * 8;
+    const s = 0.65 + (i % 3) * 0.2;
+    g.save(); g.strokeStyle = withAlpha(INK_SOFT, 0.42); g.fillStyle = withAlpha("#5f5a48", 0.32); g.lineWidth = 1.8;
+    g.beginPath(); g.moveTo(x, y + 32 * s); g.lineTo(x + 2, y); g.stroke();
+    for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(x + 2, y - k * 10 * s, (24 - k * 5) * s, 10 * s, 0, 0, TAU); g.fill(); }
+    g.restore();
+  }
+}
+
+// 远景宽幅层：绢本底纹、远山、日轮、祥云、重檐殿宇、苍松、云气与仙鹤（慢速视差）。
+function buildTangFar(g) {
+  g.save(); g.translate(-FAR_L, 0);
   // 1) 绢本熟宣：经线纬线 + 茶色陈年晕染
-  ink.xuanPaper(g, VIEW_L, 0, VIEW_W, 1000, {
+  ink.xuanPaper(g, FAR_L, 0, FAR_W, 1000, {
     tone: "#ede0c2", shade: "#dcc9a5", fiber: "#9c8863", seed: 404,
-    grain: 0.6, silk: true, vignette: 0.30, mottle: 0.58,
+    grain: 0.6, silk: true, vignette: 0, mottle: 0.58,
   });
   ink.inkBlob(g, 190, 840, 380, 160, { color: "#b79962", alpha: 0.14, seed: 11, layers: 3, soft: 0.95 });
   ink.inkBlob(g, 1080, 150, 400, 230, { color: "#c1a26c", alpha: 0.10, seed: 12, layers: 3, soft: 0.95 });
   ink.inkBlob(g, -150, 310, 290, 280, { color: "#b09466", alpha: 0.10, seed: 13, layers: 2, soft: 0.95 });
   ink.inkBlob(g, 520, 960, 520, 130, { color: "#a98f60", alpha: 0.12, seed: 14, layers: 2, soft: 0.95 });
+  // 两侧出血区的同色陈年晕染
+  ink.inkBlob(g, -620, 860, 360, 150, { color: "#b79962", alpha: 0.13, seed: 15, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, -860, 230, 320, 250, { color: "#b09466", alpha: 0.10, seed: 16, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, 1620, 850, 400, 160, { color: "#b79962", alpha: 0.12, seed: 17, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, 1900, 200, 330, 240, { color: "#c1a26c", alpha: 0.10, seed: 18, layers: 2, soft: 0.95 });
+  ink.inkBlob(g, 1540, 380, 280, 180, { color: "#b09466", alpha: 0.08, seed: 19, layers: 2, soft: 0.95 });
   // 丝绢细纹（经线轻压）
   g.save();
   g.strokeStyle = "rgba(120,95,58,0.05)"; g.lineWidth = 1;
-  for (let x = VIEW_L; x < VIEW_R; x += 24) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, 1000); g.stroke(); }
+  for (let x = FAR_L; x < FAR_R; x += 24) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, 1000); g.stroke(); }
   g.restore();
 
   // 2) 远山 + 日轮
@@ -292,7 +317,7 @@ function drawTangBg(g) {
   g.beginPath(); g.arc(1084, 148, 53, 0, TAU); g.strokeStyle = withAlpha(INK_SOFT, 0.16); g.lineWidth = 1.2; g.stroke();
   g.restore();
 
-  // 3) 淡墨祥云
+  // 3) 淡墨祥云（原版 + 两侧出血）
   drawTangCloud(g, 720, 158, 38, { alpha: 0.36, seed: 21 });
   drawTangCloud(g, 1000, 246, 34, { alpha: 0.32, seed: 22 });
   drawTangCloud(g, 1178, 310, 30, { alpha: 0.30, seed: 23 });
@@ -300,11 +325,30 @@ function drawTangBg(g) {
   drawTangCloud(g, -280, 356, 28, { alpha: 0.28, seed: 25 });
   drawTangCloud(g, 848, 408, 24, { alpha: 0.30, seed: 26 });
   drawTangCloud(g, 346, 208, 24, { alpha: 0.30, seed: 27 });
+  drawTangCloud(g, -520, 190, 34, { alpha: 0.32, seed: 28 });
+  drawTangCloud(g, -640, 318, 28, { alpha: 0.27, seed: 30 });
+  drawTangCloud(g, -780, 214, 36, { alpha: 0.30, seed: 32 });
+  drawTangCloud(g, -900, 380, 26, { alpha: 0.26, seed: 34 });
+  drawTangCloud(g, -460, 396, 24, { alpha: 0.28, seed: 36 });
+  drawTangCloud(g, 1500, 184, 34, { alpha: 0.32, seed: 38 });
+  drawTangCloud(g, 1670, 300, 30, { alpha: 0.30, seed: 40 });
+  drawTangCloud(g, 1850, 220, 36, { alpha: 0.30, seed: 42 });
+  drawTangCloud(g, 1980, 392, 26, { alpha: 0.26, seed: 44 });
+  drawTangCloud(g, 1560, 412, 24, { alpha: 0.28, seed: 46 });
+  drawTangCloud(g, 1750, 116, 28, { alpha: 0.28, seed: 48 });
 
   // 4) 盛唐重檐殿宇（淡墨虚勾）
   drawTangPavilion(g, -128, 532, 168, 100, 0.44, 41);
   drawTangHall(g, 238, 520, 368, { alpha: 0.54, bodyH: 64, seed: 43 });
   drawTangPavilion(g, 626, 548, 122, 84, 0.44, 45);
+  // 出血区的殿宇群
+  drawTangHall(g, -820, 528, 320, { alpha: 0.50, bodyH: 62, seed: 47 });
+  drawTangPavilion(g, -560, 540, 160, 96, 0.44, 49);
+  drawTangPavilion(g, -968, 548, 112, 78, 0.40, 51);
+  drawTangHall(g, 1620, 524, 360, { alpha: 0.52, bodyH: 64, seed: 53 });
+  drawTangPavilion(g, 1880, 542, 130, 88, 0.44, 55);
+  drawTangPavilion(g, 1460, 546, 110, 76, 0.40, 57);
+  drawTangPavilion(g, 2072, 548, 120, 80, 0.38, 59);
   // 连廊屋顶
   g.save();
   g.strokeStyle = withAlpha(INK_SOFT, 0.42); g.lineWidth = 2.2;
@@ -312,21 +356,26 @@ function drawTangBg(g) {
   for (let i = 0; i < 7; i++) { const x = 470 + i * 12; g.beginPath(); g.moveTo(x, 499 - i * 1.8); g.lineTo(x + 6, 508); g.stroke(); }
   g.restore();
   // 殿宇基座下的苍松与云气遮根
-  for (let i = 0; i < 16; i++) {
-    const x = -60 + i * 48 + (i % 3) * 10;
-    const y = 560 + (i % 4) * 8;
-    const s = 0.65 + (i % 3) * 0.2;
-    g.save(); g.strokeStyle = withAlpha(INK_SOFT, 0.42); g.fillStyle = withAlpha("#5f5a48", 0.32); g.lineWidth = 1.8;
-    g.beginPath(); g.moveTo(x, y + 32 * s); g.lineTo(x + 2, y); g.stroke();
-    for (let k = 0; k < 3; k++) { g.beginPath(); g.ellipse(x + 2, y - k * 10 * s, (24 - k * 5) * s, 10 * s, 0, 0, TAU); g.fill(); }
-    g.restore();
-  }
-  ink.inkMist(g, VIEW_L, 520, VIEW_W, 170, { color: "#efe3c8", alpha: 0.62, seed: 71, bands: 4 });
+  drawTangPineRow(g, -60, 16);
+  drawTangPineRow(g, -1000, 12);
+  drawTangPineRow(g, 1490, 15);
+  ink.inkMist(g, FAR_L, 520, FAR_W, 170, { color: "#efe3c8", alpha: 0.62, seed: 71, bands: 4 });
   // 仙鹤
   drawTangCrane(g, 772, 188, 0.9, -0.18, 0.55);
   drawTangCrane(g, 818, 218, 0.72, -0.06, 0.48);
   drawTangCrane(g, 742, 226, 0.55, -0.22, 0.40);
+  drawTangCrane(g, -600, 186, 0.82, -0.16, 0.5);
+  drawTangCrane(g, -650, 224, 0.62, -0.06, 0.42);
+  drawTangCrane(g, -552, 238, 0.5, -0.2, 0.36);
+  drawTangCrane(g, 1738, 186, 0.84, -0.14, 0.5);
+  drawTangCrane(g, 1790, 220, 0.64, -0.05, 0.42);
+  drawTangCrane(g, 1678, 232, 0.52, -0.2, 0.36);
+  g.restore();
+}
 
+// 中景叠层：垂柳、游丝描坡石路纹、坡石与草点（1.0× 世界坐标）。
+function buildTangMid(g) {
+  g.save(); g.translate(-VIEW_L, 0);
   // 5) 垂柳（左近、右远、左远）
   drawTangWillow(g, -300, 840, 500, 70, 301, { dir: 1, leafAlpha: 0.5, alpha: 0.68 });
   drawTangWillow(g, 1112, 838, 540, -40, 302, { dir: -1, leafAlpha: 0.64, alpha: 0.84 });
@@ -393,6 +442,16 @@ function drawTangBg(g) {
     g.save(); g.strokeStyle = withAlpha(INK_SOFT, 0.35 + rng() * 0.2); g.lineWidth = 1.6;
     g.beginPath(); g.ellipse(x, y, r * 1.5, r, (rng() - 0.5) * 0.6, 0, TAU); g.stroke(); g.restore();
   }
+  g.restore();
+}
+
+// 屏幕空间暗角：复刻熟宣底纹自带的茶色暗角，不随远景/中景滚动。
+function buildTangVignette(g) {
+  g.save(); g.translate(-VIEW_L, 0);
+  const vp = g.createRadialGradient(VIEW_W / 2, 500, 320, VIEW_W / 2, 500, 1188);
+  vp.addColorStop(0, "rgba(80,55,25,0)"); vp.addColorStop(0.75, "rgba(80,55,25,0.075)"); vp.addColorStop(1, "rgba(60,38,15,0.30)");
+  g.fillStyle = vp; g.fillRect(VIEW_L, 0, VIEW_W, 1000);
+  g.restore();
 }
 
 function drawTangRock(g, cx, cy, w, h, seed, alpha = 1) {
@@ -450,7 +509,9 @@ function drawTangGrass(g, x, y, size, seed, alpha = 0.6) {
   }
 }
 
-const BG_TANG = "s04_tang_bg_v1";
+const FAR_TANG = "s04_tang_far_v2";      // 远景：绢本底纹 / 远山日轮 / 祥云 / 重檐殿宇 / 仙鹤
+const MID_TANG = "s04_tang_mid_v2";      // 中景：垂柳 / 游丝坡石路纹 / 坡石草点
+const VIG_TANG = "s04_tang_vignette_v2"; // 屏幕空间茶色暗角
 
 /* ============================== 标题卡与题跋 ============================== */
 
@@ -1036,9 +1097,20 @@ export default {
   id: "s04_tang",
   render(ctx, t, env) {
     const local = env.local;
+    const dx = env && Number.isFinite(env.scrollDx) ? env.scrollDx : 0;
     const pose = computePose(t);
     const gust = smoothstep(1.72, 2.08, local) * (1 - smoothstep(3.55, 4.35, local));
-    drawLayer(ctx, layer(BG_TANG, drawTangBg));
+    const far = getCached(FAR_TANG, FAR_W, 1000, buildTangFar);
+    const mid = getCached(MID_TANG, 1778, 1000, buildTangMid);
+    const vig = getCached(VIG_TANG, 1778, 1000, buildTangVignette);
+    // 远景殿宇、祥云、远山与绢本底纹：慢速视差。
+    ctx.save();
+    ctx.translate(-dx * (1 - PARALLAX), 0);
+    ctx.drawImage(far, FAR_L, 0, FAR_W, 1000);
+    ctx.restore();
+    // 中景垂柳、路面坡石与题跋保持 1.0× 世界坐标。
+    ctx.drawImage(mid, VIEW_L, 0, VIEW_W, 1000);
+    ctx.save(); ctx.translate(-dx, 0); ctx.drawImage(vig, VIEW_L, 0, VIEW_W, 1000); ctx.restore();
     drawTangLeaves(ctx, t, gust);
     drawTangWind(ctx, pose, t, local, gust);
     drawTangClouds(ctx, pose, t, gust);

@@ -226,23 +226,27 @@ function quadPts(a, c, b, n = 6) {
 }
 
 // ---------------------------------------------------------------------------
-// 远景：像素天空、云、阶梯远山
+// 远景：像素天空、云、阶梯远山（卷轴模式下用 env.scrollDx 做慢速视差）
 // ---------------------------------------------------------------------------
+// 卷轴世界：屏幕 x = 场景本地 x + dx。远景层在 384×216 缓冲内再叠加
+// offset = -dx·K·(1-f)，等效屏幕速度 = f × SCROLL_SPEED（f 见 FAR_*）。
+const FAR_SKY_F = 0.40, FAR_CLOUD_F = 0.43, FAR_MOUNT_FAR_F = 0.44, FAR_MOUNT_NEAR_F = 0.46;
+const SKY_LEFT = -256, SKY_W = 896; // 天空缓存两侧各扩 256px：dx=±888.9（含接缝钳制 local）时不露边
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 function drawSkyCache(g) {
   const bands = [[0, 30, C.skyA], [30, 58, C.skyB], [58, 86, C.skyC], [86, 116, C.skyD], [116, 148, C.skyE], [148, 182, C.skyF]];
-  for (const b of bands) { g.fillStyle = b[2]; g.fillRect(0, b[0], PW, b[1] - b[0]); }
+  for (const b of bands) { g.fillStyle = b[2]; g.fillRect(0, b[0], SKY_W, b[1] - b[0]); }
   for (let i = 1; i < bands.length; i++) {
     const by = bands[i][0];
     for (let y = by - 4; y < by + 4; y++) {
-      for (let x = 0; x < PW; x++) {
+      for (let x = 0; x < SKY_W; x++) {
         const prob = (y - (by - 4) + 0.5) / 8;
         if (prob > (BAYER[y & 3][x & 3] + 0.5) / 16) { g.fillStyle = bands[i][2]; g.fillRect(x, y, 1, 1); }
       }
     }
   }
   // 最上方更暗的像素带
-  for (let y = 0; y < 8; y++) for (let x = 0; x < PW; x++) if (((x + y) & 1) === 0 && y < 4) { g.fillStyle = '#223e96'; g.fillRect(x, y, 1, 1); }
+  for (let y = 0; y < 8; y++) for (let x = 0; x < SKY_W; x++) if (((x + y) & 1) === 0 && y < 4) { g.fillStyle = '#223e96'; g.fillRect(x, y, 1, 1); }
 }
 function drawCloud(g, x, y, s) {
   x = Math.round(x); y = Math.round(y);
@@ -256,13 +260,15 @@ function drawCloud(g, x, y, s) {
   g.fillRect(x + 3 * s, y + 8 * s, 10 * s, 2 * s);
   g.fillRect(x + 28 * s, y + 6 * s, 4 * s, 2 * s);
 }
-function drawClouds(g, tq) {
+function drawClouds(g, tq, offX, inScroll) {
   const defs = [[30, 14, 1], [140, 30, 1], [262, 42, 2], [332, 18, 1], [398, 34, 1]];
+  const period = PW + 120;
   for (let i = 0; i < defs.length; i++) {
     const d = defs[i];
-    const sp = 2.2 + (i % 3) * 0.9;
-    let x = d[0] - tq * sp;
-    x = ((x + 50) % (PW + 90)) - 50;
+    // 视差已提供云层的主要位移；卷轴模式下把自漂移减半，屏幕速度仍保持在约 0.40–0.41×。
+    const sp = (2.2 + (i % 3) * 0.9) * (inScroll ? 0.5 : 1);
+    let x = d[0] - tq * sp + offX;
+    x = ((x + 60) % period + period) % period - 60;
     drawCloud(g, x, d[1], d[2]);
   }
 }
@@ -279,15 +285,23 @@ function stepPeak(g, cx, topY, baseY, halfW, body, dark, snow) {
     if (lv > 0.76) { g.fillStyle = snow; g.fillRect(xa, yy, stepW, 3); g.fillRect(xa + (x > 0 ? 0 : 1), yy + 3, stepW - 2, 2); }
   }
 }
-function drawMountains(g) {
+const MOUNT_PERIOD = PW + 96; // 480：保留原三峰间距，同时给视差偏移留环绕周期
+function drawMountains(g, offFar, offNear) {
+  // 阶梯远山：逐峰按偏移取模并补画 ±480 副本，任意偏移下都连续、无空块。
+  const drawRange = (peaks, offX, body, dark) => {
+    for (const [px, topY, halfW] of peaks) {
+      const sx = ((px + offX) % MOUNT_PERIOD + MOUNT_PERIOD) % MOUNT_PERIOD;
+      for (const k of [-1, 0, 1]) {
+        const cx = sx + k * MOUNT_PERIOD;
+        if (cx + halfW < 0 || cx - halfW > PW) continue;
+        stepPeak(g, cx, topY, 182, halfW, body, dark, C.snow);
+      }
+    }
+  };
   // far range
-  stepPeak(g, 40, 126, 182, 64, C.mFar, C.mFarD, C.snow);
-  stepPeak(g, 226, 118, 182, 78, C.mFar, C.mFarD, C.snow);
-  stepPeak(g, 360, 126, 182, 56, C.mFar, C.mFarD, C.snow);
+  drawRange([[40, 126, 64], [226, 118, 78], [360, 126, 56]], offFar, C.mFar, C.mFarD);
   // mid range
-  stepPeak(g, 118, 142, 182, 60, C.mNear, C.mNearD, C.snow);
-  stepPeak(g, 306, 138, 182, 68, C.mNear, C.mNearD, C.snow);
-  stepPeak(g, -12, 146, 182, 46, C.mNear, C.mNearD, C.snow);
+  drawRange([[118, 142, 60], [306, 138, 68], [-12, 146, 46]], offNear, C.mNear, C.mNearD);
   // ground haze line
   g.fillStyle = '#b0dcff'; g.fillRect(0, 180, PW, 2);
 }
@@ -327,8 +341,10 @@ function tileDrawer(v) {
     if (v === 3) { g.fillStyle = C.dirtDark; g.fillRect(12, 22, 2, 2); g.fillStyle = C.dirtPale; g.fillRect(13, 22, 1, 1); }
   };
 }
-function drawGround(g, localS) {
-  const scroll = localS * 140;
+function drawGround(g, localS, worldBound, anchorPx) {
+  // 卷轴模式：地面纹理绑定世界坐标（舞台 translate 已完成 1.0× 滚动，缓冲内不再叠加偏移）；
+  // 预览模式没有舞台滚动，保留原先按 local 的程序化滚动。
+  const scroll = worldBound ? 0 : localS * 140;
   const off = ((scroll % 32) + 32) % 32;
   for (let tx = -Math.ceil(off) - 32; tx < PW + 32; tx += 32) {
     const wi = Math.floor((tx + scroll) / 32);
@@ -336,8 +352,9 @@ function drawGround(g, localS) {
     const tile = kit.getCached('s17_tile_' + v, 32, 34, tileDrawer(v));
     g.drawImage(tile, tx, 182);
   }
-  // pit (deep gap)：本地 2.0 时刚好滑到前轮下方，3.15 落地前完全滑到车后
-  const pitL = Math.round(195 + 140 * (2 - localS));
+  // pit (deep gap)：以当前 pose 的地面锚点实时像素为基准——本地 2.0 时坑口滑到前轮下，
+  // 3.15 落地前整条坑已滑到车后；随卷轴 dx 同步平移，不再写死缓冲坐标。
+  const pitL = Math.round(anchorPx + 3 + 140 * (2 - localS));
   const pitR = pitL + 95;
   if (pitR > 0 && pitL < PW) {
     g.fillStyle = '#070b22'; g.fillRect(pitL, 182, pitR - pitL, 34);
@@ -356,7 +373,7 @@ function drawGround(g, localS) {
     g.fillStyle = C.green; g.fillRect(pitL - 5, 183, 4, 2); g.fillRect(pitR + 1, 183, 4, 2);
   }
   // 前景草叶/小花（像素点缀，随地面滚动）
-  const sOff = ((localS * 140) % 48 + 48) % 48;
+  const sOff = worldBound ? 0 : ((localS * 140) % 48 + 48) % 48;
   for (let i = 0; i < 9; i++) {
     const x = Math.round(((i * 48 + 14 - sOff) % 432 + 432) % 432 - 24);
     if (x < 0 || x > PW - 2) continue;
@@ -399,8 +416,9 @@ function drawCoin(g, cx, cy, phase) {
     g.fillStyle = C.goldLight; g.fillRect(cx + 1, cy - 4, 1, 1);
   }
 }
-function drawMid(g, localQ, coinCollected, localS) {
-  const off = 12 * localS;
+function drawMid(g, localQ, coinCollected, localS, worldBound, billTip) {
+  // 中景砖块/金币绑定世界坐标（卷轴模式下不再叠加缓冲内自滚），舞台 translate 负责 1.0× 滚动。
+  const off = worldBound ? 0 : 12 * localS;
   const wrap = (x) => { let sx = x - off; sx = ((sx + 60) % (PW + 120) + (PW + 120)) % (PW + 120) - 60; return sx; };
   const items = [
     { x: 6, y: 66, n: 4, t: 'brick' }, { x: 358, y: 60, n: 3, t: 'brick' },
@@ -427,11 +445,14 @@ function drawMid(g, localQ, coinCollected, localS) {
     drawCoin(g, sx, 51 + Math.round(Math.sin(localQ * 4 + cx0 * 0.2) * 1.2), localQ * 2.5 + cx0 * 0.03);
   }
   { const sx = wrap(346); if (sx > -8 && sx < PW + 8) drawCoin(g, sx, 40 + Math.round(Math.sin(localQ * 4 + 1.7) * 1.2), localQ * 2.5 + 0.4); }
-  // special big coin (fixed in screen, aligned to bill-tip arc at 2.5s)
-  if (!coinCollected) {
-    drawCoin(g, 264, 45 + Math.round(Math.sin(localQ * 6) * 1.2), localQ * 3.1 + 0.2);
+  // special big coin：绑定当前 pose 喙尖的实时像素坐标（与 drawSprite 的 P 同一映射，含 offY）。
+  // 圆币中心放在喙尖前方 5px（喙尖刚好咬住币的左侧），2.5 前始终可见、不被嘴挡没；最左约 x=85。
+  if (!coinCollected && billTip) {
+    const cx = Math.round(billTip[0]) + 5;
+    const cy = Math.round(billTip[1]) - 1 + Math.round(Math.sin(localQ * 6) * 1.2);
+    drawCoin(g, cx, cy, localQ * 3.1 + 0.2);
     // pull toward viewer glint
-    g.fillStyle = C.white; g.fillRect(267, 40, 1, 1); g.fillRect(261, 43, 1, 1);
+    g.fillStyle = C.white; g.fillRect(cx + 3, cy - 5, 1, 1); g.fillRect(cx - 3, cy - 2, 1, 1);
   }
 }
 
@@ -743,27 +764,44 @@ function render(ctx, t, env) {
   g.imageSmoothingEnabled = false;
   g.clearRect(0, 0, PW, PH);
 
-  // 1 天空 + 云 + 远山
-  const sky = kit.getCached('s17_sky_v3', PW, PH, drawSkyCache);
-  g.drawImage(sky, 0, 0);
-  drawClouds(g, localQ);
-  drawMountains(g);
+  // 卷轴模式 & pose 实时像素映射。
+  // env.scrollDx = 舞台已施加的 translate(dx)；pose 的全部点已被 setPoseShiftX(-dx) 反向平移，
+  // 因此 P(pose.x, pose.y) 永远是“此刻鹈鹕/单车所在”的 384×216 缓冲像素坐标。
+  const inScroll = Number.isFinite(env.scrollDx);
+  const scrollDx = inScroll ? env.scrollDx : 0;
+  const farOff = (f) => Math.round(-scrollDx * K * (1 - f)); // 远景偏移：等效屏幕速度 f × SCROLL_SPEED
+  // 与 drawSprite 内部 P 完全一致：y 额外加 offY（跳跃弧线只加在主体与随身特效上）。
+  const P = (x, y) => [x * K + 84, (y + offY) * K];
+  // 贴地元素（阴影/尘土/速度线）不随 offY 起跳：x 映射相同，y 取地面。
+  const Pground = (x, y) => [x * K + 84, y * K];
+  const anchorPx = Pground(pose.anchor.x, pose.anchor.y);
+  const billTipPx = P(pose.head.billTip.x, pose.head.billTip.y);
+  const crownPx = P(pose.head.crown.x, pose.head.crown.y);
 
-  // 2 中景：悬浮砖块与金币
-  drawMid(g, localQ, collected, local);
+  // 1 天空 + 云 + 远山（远景慢速视差：0.40 / 0.43 / 0.44 / 0.46 × SCROLL_SPEED，含两侧出血/周期环绕）
+  const sky = kit.getCached('s17_sky_w896', SKY_W, PH, drawSkyCache);
+  g.drawImage(sky, SKY_LEFT + farOff(FAR_SKY_F), 0);
+  drawClouds(g, localQ, farOff(FAR_CLOUD_F), inScroll);
+  drawMountains(g, farOff(FAR_MOUNT_FAR_F), farOff(FAR_MOUNT_NEAR_F));
 
-  // 3 地面与深坑
-  drawGround(g, local);
+  // 2 中景：悬浮砖块与金币（世界坐标 1.0×）
+  drawMid(g, localQ, collected, local, inScroll, billTipPx);
 
-  // 4 跳跃阴影
+  // 3 地面与深坑（地面纹理世界坐标 1.0×；坑锚定 pose 的地面锚点实时像素）
+  drawGround(g, local, inScroll, anchorPx[0]);
+
+  // 4 跳跃阴影（车底地面锚点实时像素；贴地，不含 offY）
   {
     const heightPx = Math.abs(offY) * K;
     if (heightPx > 1) {
       const sw = Math.max(9, 26 - Math.round(heightPx * 0.9));
+      const sx = Math.round(anchorPx[0]), sy = Math.round(anchorPx[1]) + 1;
       g.fillStyle = 'rgba(8,16,24,0.32)';
       for (let i = -sw; i <= sw; i++) {
-        const yy = 183 + Math.round((1 - (i * i) / (sw * sw)) * 1.4);
-        g.fillRect(192 + i, yy, 1, 2);
+        const px = sx + i;
+        if (px < 0 || px >= PW) continue;
+        const yy = sy + Math.round((1 - (i * i) / (sw * sw)) * 1.4);
+        g.fillRect(px, yy, 1, 2);
       }
     }
   }
@@ -771,64 +809,76 @@ function render(ctx, t, env) {
   // 5 像素鹈鹕 + 单车
   drawSprite(g, pose, offY, localQ);
 
-  // 6 速度线 / 尘土 / 金币闪光
+  // 6 速度线 / 尘土 / 金币闪光（全部相对当前 pose 的实时像素；贴地项用 Pground）
   {
+    const ax = Math.round(anchorPx[0]), ay = Math.round(anchorPx[1]);
     if (!(localQ >= jumpCue && localQ < landAt)) {
       for (let i = 0; i < 3; i++) {
-        const yy = 105 + i * 9 + Math.floor(hash01(Math.floor(localQ * 10), i, 4) * 3);
-        const xx = 132 - Math.round(((localQ * 150 + i * 17) % 30));
+        const yy = ay - 77 + i * 9 + Math.floor(hash01(Math.floor(localQ * 10), i, 4) * 3);
+        const xx = ax - 60 - Math.round(((localQ * 150 + i * 17) % 30));
+        const w = 8 - i * 2;
+        if (xx < 0 || xx + w > PW) continue; // 贴边时整条省略，避免半截速度线被缓冲边界切开
         g.fillStyle = i === 1 ? C.white : C.tealLight;
-        g.fillRect(xx, yy, 8 - i * 2, 1);
+        g.fillRect(xx, yy, w, 1);
       }
     }
-    // takeoff dust
+    // takeoff dust（后轮后方 52px，贴地）
     const dTake = localQ - jumpCue;
     if (dTake >= 0 && dTake < 0.3) {
       const step = Math.floor(dTake * 10);
       for (let i = 0; i < 4; i++) {
-        const dx = 140 - step * 3 - i * 5, dy = 180 - (i % 2) * 3 - step;
+        const dx = ax - 52 - step * 3 - i * 5, dy = ay - 2 - (i % 2) * 3 - step;
+        if (dx + 3 < 0 || dx > PW) continue;
         g.fillStyle = i % 2 ? C.white : C.cloudShade; g.fillRect(Math.round(dx), dy, 3 - (i % 2), 2);
       }
     }
+    // landing dust（车底地面锚点，贴地）
     const dLand = localQ - landAt;
     if (dLand >= 0 && dLand < 0.3) {
       const step = Math.floor(dLand * 10);
       for (let i = 0; i < 6; i++) {
         const dir = i < 3 ? -1 : 1;
-        const dx = 192 + dir * (8 + step * 5 + (i % 3) * 4), dy = 181 - step * 2 - (i % 3) * 1;
+        const dx = ax + dir * (8 + step * 5 + (i % 3) * 4), dy = ay - 1 - step * 2 - (i % 3);
+        if (dx + 2 < 0 || dx > PW) continue;
         g.fillStyle = i % 2 ? C.white : C.cloudShade; g.fillRect(Math.round(dx), dy, 2, 2);
       }
     }
-    // coin sparkle + +200
+    // coin sparkle + +200：以当前帧喙尖（即大金币中心）的实时像素为基准
     const dCoin = localQ - coinCue;
     if (dCoin >= 0 && dCoin < 0.45) {
       const u = dCoin / 0.45;
+      const fx = Math.round(billTipPx[0]) + 5;
+      const fy = Math.round(billTipPx[1]) - 1 + Math.round(Math.sin(localQ * 6) * 1.2);
       for (let i = 0; i < 8; i++) {
-        const a = i / 8 * TAU + 0.3, r1 = 7 + u * 17, r2 = r1 + 3;
+        const a = i / 8 * TAU + 0.3, r1 = 7 + u * 17;
         g.fillStyle = i % 2 ? C.goldLight : C.white;
-        g.fillRect(Math.round(264 + Math.cos(a) * r1), Math.round(45 + Math.sin(a) * r1 * 0.85), 2, 2);
+        g.fillRect(Math.round(fx + Math.cos(a) * r1), Math.round(fy + Math.sin(a) * r1 * 0.85), 2, 2);
       }
-      if (dCoin < 0.32) pxText(g, '+200', 272, Math.max(22, Math.round(34 - u * 12)), 1, C.goldLight, C.black);
+      if (dCoin < 0.32) {
+        const tx = Math.max(2, Math.min(PW - tw('+200', 1) - 2, fx + 8));
+        const ty = Math.max(22, Math.min(PH - 9, Math.round(fy - 11 - u * 12)));
+        pxText(g, '+200', tx, ty, 1, C.goldLight, C.black);
+      }
     }
   }
 
-  // 7 1UP 弹出（强拍）
+  // 7 1UP 弹出（强拍；绑定当前 pose 的 crown 实时像素，整段文字夹在缓冲内）
   {
     const dt = localQ - oneUpCue;
     if (dt >= 0 && dt < 0.95) {
       if (!(dt > 0.58 && Math.floor(dt * 10) % 2 === 0)) {
-        const cx = 224;
-        const crownPx = Math.round((pose.head.crown.y + offY) * K);
-        const yy = Math.max(24, Math.min(52, crownPx - 24));
+        const cx = Math.round(crownPx[0]);
+        const yy = Math.max(24, Math.min(52, Math.round(crownPx[1]) - 24));
+        const tx = Math.max(2, Math.min(PW - tw('1UP', 2) - 2, cx - 17));
         // 背后的爆发小星
         for (let i = 0; i < 4; i++) {
-          const a = i * 1.57 + 0.5; const qx = Math.round(cx - 17 + Math.cos(a) * 25), qy = Math.round(yy + 6 + Math.sin(a) * 14);
+          const a = i * 1.57 + 0.5; const qx = Math.round(tx + Math.cos(a) * 25), qy = Math.round(yy + 6 + Math.sin(a) * 14);
           g.fillStyle = i % 2 ? C.gold : C.white; g.fillRect(qx, qy, 2, 2);
         }
         // 1UP: shadow + outline + fill
-        pxText(g, '1UP', cx - 17 + 1, yy + 1, 2, C.billShade, C.black);
-        pxText(g, '1UP', cx - 17, yy, 2, C.goldLight, C.black);
-        pxTextRaw(g, '1UP', cx - 17, yy, 1, C.white); // center highlight? keep small
+        pxText(g, '1UP', tx + 1, yy + 1, 2, C.billShade, C.black);
+        pxText(g, '1UP', tx, yy, 2, C.goldLight, C.black);
+        pxTextRaw(g, '1UP', tx, yy, 1, C.white); // center highlight? keep small
       }
     }
   }
