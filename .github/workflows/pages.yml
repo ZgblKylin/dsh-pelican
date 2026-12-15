@@ -21,14 +21,24 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout
+      - name: Checkout main
         uses: actions/checkout@v7
+
+      - name: Checkout single-shot
+        uses: actions/checkout@v7
+        with:
+          ref: single-shot
+          path: single-shot
+          fetch-depth: 1
 
       - name: Stage static site
         run: |
-          mkdir -p _site
-          cp index.html _site/
-          cp -r src audio _site/
+          mkdir -p _site/main _site/single-shot
+          cp home/index.html _site/index.html
+          cp index.html _site/main/
+          cp -r src audio _site/main/
+          cp single-shot/index.html single-shot/rig-preview.html _site/single-shot/
+          cp -r single-shot/src single-shot/audio _site/single-shot/
           touch _site/.nojekyll
 
       - name: Configure Pages

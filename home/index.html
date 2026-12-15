@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#090a0d">
+  <meta name="description" content="《鹈鹕测试》两个版本入口：main 分支，初始提示词，三轮验收修正；single-shot 分支，最终版提示词，一轮直出。">
+  <title>鹈鹕测试 · 选择版本</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%230b0907%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2223%22 fill=%22none%22 stroke=%22%23c9a45e%22 stroke-width=%222%22/%3E%3Cpath d=%22M17 38c9-11 20-15 31-11-5 1-8 4-10 8 4 0 7 1 9 4-8 5-20 5-30-1z%22 fill=%22%23f1e8d4%22/%3E%3Cpath d=%22M45 27l9 4-9 2z%22 fill=%22%23e8c98a%22/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090a0d;
+      --ink: #f0e8d6;
+      --ink-soft: #d6ccb8;
+      --muted: #a59c8b;
+      --faint: #777166;
+      --gold: #d9b36a;
+      --gold-bright: #efd393;
+      --teal: #88b9aa;
+      --line: rgba(236, 230, 216, 0.14);
+      --serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+      --sans: "Avenir Next", "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { min-height: 100%; background: #070709; }
+
+    body {
+      margin: 0;
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(24px, 5vw, 64px) clamp(20px, 4vw, 56px);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      background:
+        radial-gradient(1100px 600px at 50% -12%, rgba(201, 164, 94, 0.15), transparent 60%),
+        radial-gradient(900px 520px at 92% 112%, rgba(104, 150, 140, 0.1), transparent 65%),
+        linear-gradient(180deg, #0d0c0c 0%, #08090b 55%, #070709 100%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.55;
+      background-image: repeating-linear-gradient(0deg, rgba(241, 232, 212, 0.025) 0 1px, transparent 1px 3px);
+    }
+
+    .page { position: relative; z-index: 1; width: min(1080px, 100%); }
+
+    .masthead { padding-bottom: clamp(2rem, 4vw, 3.2rem); border-bottom: 1px solid var(--line); }
+
+    .kicker {
+      margin: 0 0 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+      color: var(--gold);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .kicker__dot { color: var(--faint); }
+
+    h1 {
+      margin: 0;
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: clamp(3.4rem, 10vw, 7rem);
+      font-weight: 500;
+      line-height: 0.95;
+      letter-spacing: 0.1em;
+    }
+
+    .tagline {
+      margin: clamp(1.05rem, 2vw, 1.7rem) 0 0;
+      color: var(--gold-bright);
+      font-family: var(--serif);
+      font-size: clamp(1.1rem, 2.3vw, 1.9rem);
+      line-height: 1.45;
+      letter-spacing: 0.06em;
+    }
+
+    .intro {
+      max-width: 43rem;
+      margin: 1.3rem 0 0;
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.9;
+    }
+
+    .versions { padding-top: clamp(1.8rem, 4vw, 2.7rem); }
+
+    .versions__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .versions__head h2 {
+      margin: 0;
+      color: var(--ink-soft);
+      font-family: var(--serif);
+      font-size: 1.18rem;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+    }
+
+    .versions__head p { margin: 0; color: var(--muted); font-size: 0.84rem; letter-spacing: 0.04em; }
+
+    .versions__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.8vw, 22px); }
+
+    .version {
+      --accent: var(--gold);
+      --line-hover: rgba(217, 179, 106, 0.55);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: clamp(232px, 25vw, 286px);
+      padding: clamp(1.25rem, 2.4vw, 2rem) clamp(1.25rem, 2.4vw, 2.1rem) clamp(1.1rem, 2vw, 1.6rem);
+      overflow: hidden;
+      color: inherit;
+      text-decoration: none;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012) 60%);
+      transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .version--single-shot { --accent: var(--teal); --line-hover: rgba(136, 185, 170, 0.55); }
+
+    .version::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), transparent 82%);
+      opacity: 0.72;
+    }
+
+    .version::after {
+      content: "";
+      position: absolute;
+      right: -4.5rem;
+      bottom: -5.5rem;
+      width: 15rem;
+      height: 15rem;
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+      opacity: 0.12;
+      pointer-events: none;
+    }
+
+    .version:hover, .version:focus-visible {
+      transform: translateY(-4px);
+      border-color: var(--line-hover);
+      background: linear-gradient(150deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018) 62%);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
+    }
+
+    .version:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+    .version__meta { display: flex; align-items: center; gap: 0.75rem; font-family: var(--mono); }
+
+    .version__no { color: var(--accent); font-size: 0.74rem; letter-spacing: 0.15em; }
+
+    .version__branch {
+      padding: 0.28rem 0.58rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--ink-soft);
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    .version__body { display: flex; flex-direction: column; gap: 0.72rem; margin: 1.25rem 0 1.5rem; }
+
+    .version__name {
+      color: var(--ink);
+      font-family: var(--serif);
+      font-size: clamp(1.75rem, 3vw, 2.3rem);
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: 0.05em;
+    }
+
+    .version__desc { color: var(--ink-soft); font-size: clamp(1rem, 1.6vw, 1.18rem); line-height: 1.6; letter-spacing: 0.03em; }
+
+    .version__enter {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: auto;
+      color: var(--accent);
+      font-size: 0.86rem;
+      letter-spacing: 0.05em;
+    }
+
+    .version__enter span { transition: transform 0.25s ease; }
+    .version:hover .version__enter span, .version:focus-visible .version__enter span { transform: translateX(4px); }
+
+    .colophon {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      margin-top: clamp(1.6rem, 3vw, 2.2rem);
+      padding-top: 1.1rem;
+      border-top: 1px solid var(--line);
+      color: var(--faint);
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+    }
+
+    @media (max-width: 700px) {
+      body { align-items: flex-start; }
+      .versions__grid { grid-template-columns: 1fr; }
+      .version { min-height: 0; }
+      .versions__head { flex-direction: column; align-items: flex-start; gap: 0.35rem; }
+      .colophon { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .version, .version__enter span { transition: none; }
+      .version:hover, .version:focus-visible { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <p class="kicker"><span>Pelican Test</span><span class="kicker__dot" aria-hidden="true">·</span><span>A Film in 21 Eras</span><span class="kicker__dot" aria-hidden="true">·</span><span>双版本入口</span></p>
+      <h1>鹈鹕测试</h1>
+      <p class="tagline">人类自古以来就痴迷于画鹈鹕骑自行车</p>
+      <p class="intro">一部约 2 分 23 秒的代码动画短片：一只白鹈鹕骑着自行车，沿长卷穿过 21 个艺术时代。画面全部由 Canvas 2D 程序绘制，配乐由 Web Audio 实时合成。</p>
+    </header>
+
+    <section class="versions" aria-labelledby="versions-title">
+      <div class="versions__head">
+        <h2 id="versions-title">选择版本</h2>
+        <p>同一个题目，两种完成方式。</p>
+      </div>
+      <div class="versions__grid">
+        <a class="version version--main" href="./main/" aria-label="进入 main 分支版本：初始提示词，三轮验收修正">
+          <span class="version__meta"><span class="version__no">01</span><span class="version__branch">main</span></span>
+          <span class="version__body">
+            <span class="version__name">主分支版本</span>
+            <span class="version__desc">初始提示词，三轮验收修正</span>
+          </span>
+          <span class="version__enter">进入 main 版本 <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="version version--single-shot" href="./single-shot/" aria-label="进入 single-shot 分支版本：最终版提示词，一轮直出">
+          <span class="version__meta"><span class="version__no">02</span><span class="version__branch">single-shot</span></span>
+          <span class="version__body">
+            <span class="version__name">single-shot 版本</span>
+            <span class="version__desc">最终版提示词，一轮直出</span>
+          </span>
+          <span class="version__enter">进入 single-shot 版本 <span aria-hidden="true">→</span></span>
+        </a>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <span>约 2 分 23 秒 · 21 个时代 · 120 BPM</span>
+      <span>推荐使用最新版 Chrome 或 Edge</span>
+    </footer>
+  </main>
+</body>
+</html>
