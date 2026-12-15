@@ -41,10 +41,12 @@ node tools/serve.mjs
 node tools/render-audio.mjs            # OfflineAudioContext 离线渲染 → audio/build/pelican_audio.wav（48kHz 立体声，143.0s）
 node tools/render.mjs --workers 4      # 逐帧渲染 1920×1080 JPEG 到 frames/（30fps 共 4290 帧）
 node tools/make-film.mjs               # 或一键：缺失则先渲染音频/帧，再 ffmpeg 合成
-# 产物：out/pelican-test-1080p.mp4（H.264 High + AAC 256k，faststart）
+node tools/make-film.mjs -4k           # 同上，但 ffmpeg 先用 lanczos 把每帧上采样到 3840×2160 再合成
+# 1080p 产物：out/pelican-test-1080p.mp4（H.264 High + AAC 256k，faststart）
+# 4K 产物：out/pelican-test-4k.mp4（3840×2160，H.264 High Level 5.1 + AAC 256k，faststart）
 ```
 
-可调参数：`node tools/render.mjs --fps 30 --workers 4 --from 0 --to 143 --quality 0.95`；`node tools/make-film.mjs --crf 16 --workers 4 --force-audio --force-frames`。页面右上角/逐帧渲染都支持 30/60fps 的平移与过框裁剪；离线默认 30fps。
+可调参数：`node tools/render.mjs --fps 30 --workers 4 --from 0 --to 143 --quality 0.95`；`node tools/make-film.mjs --crf 16 --workers 4 --force-audio --force-frames`。加 `-4k`（也可写 `--4k`）会在 ffmpeg 编码前对每帧应用 `scale=3840:2160:flags=lanczos`，输出单独的 `out/pelican-test-4k.mp4`，H.264 level 升为 5.1。页面右上角/逐帧渲染都支持 30/60fps 的平移与过框裁剪；离线默认 30fps。
 
 ## 质检工具
 
