@@ -2,6 +2,8 @@
 
 [![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)
 
+[在线观看](https://zgblkylin.github.io/dsh-pelican/main/)
+
 一支约 2:23（143 秒）、1920×1080 的代码动画短片。一只白鹈鹕骑着现代自行车，沿一条贯穿全片的路，依次穿过 21 个不同时代、不同地域、不同艺术风格的版块；每过一道画框就换一种画风。全部逐帧画面均由 Canvas 2D 程序绘制，配乐全部由 Web Audio 实时合成——没有任何外部图片、视频、字体或音频素材。
 
 - 正片时长：Intro 5s（2.5 小节）+ 21 个版块 × 6s（各 3 小节）+ Outro 12s（6 小节）= 143.0s。
